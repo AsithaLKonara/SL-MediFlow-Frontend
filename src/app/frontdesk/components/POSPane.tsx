@@ -8,7 +8,7 @@ import { ShoppingCart, ScanLine, CreditCard, Trash2, Banknote, QrCode, Building,
 import { cn } from "@/lib/utils";
 import { useCartSync, useRxToPOS, CartItem } from "../hooks/useCartSync";
 import { useBarcodeScanner } from "@/hooks/useBarcodeScanner";
-import { usePoleDisplay } from "../../../hooks/usePoleDisplay";
+import { hardwareService } from "@/services/hardware.service";
 import { usePaymentTerminal } from "../../../hooks/usePaymentTerminal";
 import { toast } from "sonner";
 import { io } from "socket.io-client";
@@ -223,7 +223,6 @@ export function POSPane() {
   const [customDiscountValue, setCustomDiscountValue] = useState<string>("");
   const [discountReason, setDiscountReason] = useState<string>("");
   
-  const { showAmount, clearDisplay } = usePoleDisplay(true);
   const { initiateCardPayment, isProcessing: isCardProcessing } = usePaymentTerminal();
 
   const cartSubtotal = cart.reduce((sum, item) => sum + (item.price * item.qty), 0);
@@ -393,7 +392,78 @@ export function POSPane() {
       discountLabel,
       total
     });
-  }, [cart, subtotal, discountAmount, discountType, discountRateValue, total, pendingTokenPayload, pendingAppointmentPayload]); // Removed updateState from dependency to prevent loop
+
+    // Guard against overwriting COMPLETED customer display state while success modal is visible
+    if (receiptData) return;
+
+    const poleCfg = hardwareService.getPoleDisplayConfig();
+    const storeName = poleCfg.storeName || "AMAZ HOSPITAL";
+    const cashier = user?.fullName || "Reception";
+    const itemCount = displayCart.reduce((sum, item) => sum + (item.qty || 1), 0);
+
+    if (displayCart.length === 0) {
+      hardwareService.updateCustomerDisplay({
+        storeName,
+        cashier,
+        itemCount: 0,
+        subtotalLkr: 0,
+        discountLkr: 0,
+        totalLkr: 0,
+        cart: [],
+        status: "IDLE",
+      });
+      return;
+    }
+
+    if (isCheckoutOpen) {
+      hardwareService.updateCustomerDisplay({
+        storeName,
+        cashier,
+        itemCount,
+        subtotalLkr: subtotal,
+        discountLkr: discountAmount,
+        discountLabel,
+        totalLkr: total,
+        paymentMethod,
+        cart: displayCart,
+        status: "PAYMENT",
+      });
+      return;
+    }
+
+    const lastItem = displayCart[displayCart.length - 1];
+    hardwareService.updateCustomerDisplay({
+      storeName,
+      cashier,
+      lastScannedItem: lastItem
+        ? {
+            name: lastItem.name,
+            qty: lastItem.qty,
+            priceLkr: lastItem.price,
+          }
+        : undefined,
+      itemCount,
+      subtotalLkr: subtotal,
+      discountLkr: discountAmount,
+      discountLabel,
+      totalLkr: total,
+      cart: displayCart,
+      status: "SCANNING",
+    });
+  }, [
+    cart,
+    subtotal,
+    discountAmount,
+    discountType,
+    discountRateValue,
+    total,
+    pendingTokenPayload,
+    pendingAppointmentPayload,
+    isCheckoutOpen,
+    paymentMethod,
+    receiptData,
+    user?.fullName,
+  ]); // Removed updateState from dependency to prevent loop
 
   const handleQtyChange = (id: string, qty: number) => {
     setCart(prev => prev.map(item => item.id === id ? { ...item, qty: Math.max(1, qty) } : item));
@@ -641,7 +711,6 @@ export function POSPane() {
     setDiscountType("NONE");
     setCustomDiscountValue("");
     setDiscountReason("");
-    clearDisplay();
     updateState({
       ...state,
       checkout: { method: null, status: "IDLE" }
@@ -670,7 +739,6 @@ export function POSPane() {
       return;
     }
     setIsCheckoutOpen(true);
-    showAmount(total);
   };
 
   return (
@@ -694,7 +762,7 @@ export function POSPane() {
             </Button>
           )}
           <POSHistoryModal />
-          <Button variant="outline" size="sm" onClick={() => window.open('/customer-display', '_blank', 'width=1024,height=768')}>
+          <Button variant="outline" size="sm" onClick={() => hardwareService.openCustomerDisplayWindow('/customer-display')}>
             Open Display
           </Button>
         </div>
@@ -1566,6 +1634,8 @@ export function POSPane() {
                     
                     // 3. Finalize
                     const parsedReceived = parseFloat(receivedAmountInput) || total;
+                    const amountPaid = (activePaymentMethod === "CASH" || activePaymentMethod === "BANK") ? parsedReceived : total;
+                    const changeDue = (activePaymentMethod === "CASH" || activePaymentMethod === "BANK") ? Math.max(0, parsedReceived - total) : 0;
                     setReceiptData({
                       receiptId,
                       tokenNumber: tokenResultTokens?.[0]?.tokenNumber || pendingTokenPayload?.tokenNumber || pendingAppointmentPayload?.tokenNumber,
@@ -1580,10 +1650,25 @@ export function POSPane() {
                       discount: discountAmount,
                       total: total,
                       paymentMethod: activePaymentMethod,
-                      receivedAmount: (activePaymentMethod === "CASH" || activePaymentMethod === "BANK") ? parsedReceived : total,
-                      change: (activePaymentMethod === "CASH" || activePaymentMethod === "BANK") ? Math.max(0, parsedReceived - total) : 0
+                      receivedAmount: amountPaid,
+                      change: changeDue
                     });
                     setTokenReceiptData(tokenResultTokens);
+
+                    // Sync COMPLETED status & change due to Customer Display + Physical Pole Display
+                    hardwareService.updateCustomerDisplay({
+                      storeName: hardwareService.getPoleDisplayConfig().storeName || "AMAZ HOSPITAL",
+                      cashier: user?.fullName || "Reception",
+                      itemCount: combinedItems.reduce((sum, item) => sum + (Number(item.qty) || 1), 0),
+                      subtotalLkr: subtotal,
+                      discountLkr: discountAmount,
+                      totalLkr: total,
+                      amountPaidLkr: amountPaid,
+                      changeDueLkr: changeDue,
+                      paymentMethod: activePaymentMethod,
+                      cart: [],
+                      status: "COMPLETED",
+                    });
 
                     // Mark prescription DISPENSED if one was active
                     if (activePrescriptionId) {

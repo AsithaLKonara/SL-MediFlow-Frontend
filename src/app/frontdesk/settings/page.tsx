@@ -13,6 +13,8 @@ import { toast } from "sonner";
 import { User, KeyRound, Loader2, Save, Settings as SettingsIcon, Bell, Sun, Printer, HardDrive, CheckCircle2, AlertCircle, RefreshCw, Banknote, Scissors } from "lucide-react";
 import { openCashDrawer } from "@/lib/cashDrawer";
 import { triggerPrinterAutoCut } from "@/lib/printerAutoCut";
+import { CustomerDisplaySettingsCard } from "@/components/hardware/CustomerDisplaySettingsCard";
+import { hardwareService } from "@/services/hardware.service";
 import { cn } from "@/lib/utils";
 
 export default function SettingsPage() {
@@ -89,6 +91,7 @@ export default function SettingsPage() {
 
   const checkBridge = async (urlToCheck: string = bridgeUrl) => {
     setBridgeStatus("checking");
+    hardwareService.setBridgeUrl(urlToCheck);
     try {
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), 2000);
@@ -147,7 +150,9 @@ export default function SettingsPage() {
 
   const handleSaveHardware = () => {
     if (typeof window !== "undefined") {
-      localStorage.setItem("node_print_url", bridgeUrl.trim());
+      const cleanBridgeUrl = bridgeUrl.trim() || "http://127.0.0.1:18181";
+      localStorage.setItem("node_print_url", cleanBridgeUrl);
+      hardwareService.setBridgeUrl(cleanBridgeUrl);
 
       if (tokenPrinterName.trim()) {
         localStorage.setItem("node_print_token_printer", tokenPrinterName.trim());
@@ -664,6 +669,8 @@ export default function SettingsPage() {
                 </Button>
               </CardFooter>
             </Card>
+
+            <CustomerDisplaySettingsCard bridgeUrl={bridgeUrl} />
           </TabsContent>
         </div>
       </Tabs>

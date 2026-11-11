@@ -1,52 +1,50 @@
-import { useEffect, useRef } from 'react';
-import { EscPosBuilder } from '@/lib/escpos';
+'use client';
+
+import { useCallback, useEffect } from 'react';
+import { poleDisplayService } from '@/services/pole-display.service';
+import { hardwareService } from '@/services/hardware.service';
 
 export function usePoleDisplay(enabled: boolean = true) {
-  const bridgeUrlRef = useRef<string>('http://127.0.0.1:18181');
-
   useEffect(() => {
-    if (typeof window !== "undefined") {
-      bridgeUrlRef.current = localStorage.getItem("node_print_url") || 'http://127.0.0.1:18181';
+    if (typeof window !== 'undefined') {
+      poleDisplayService.loadConfig();
+      const savedBridge = localStorage.getItem('node_print_url');
+      if (savedBridge) {
+        hardwareService.setBridgeUrl(savedBridge);
+      }
     }
   }, [enabled]);
 
-  const showAmount = async (amount: number, label: string = "Total") => {
+  const showAmount = useCallback(
+    async (amount: number, label: string = 'TOTAL DUE:') => {
+      if (!enabled) return;
+      try {
+        const cfg = poleDisplayService.loadConfig();
+        if (cfg.protocol === 'PRICE_DISPLAY') {
+          await poleDisplayService.sendPriceDisplay(amount, 'TOTAL');
+          return;
+        }
+        const formatted = poleDisplayService.makeTwoColumnLine(
+          label,
+          `Rs.${amount.toLocaleString()}`,
+          20
+        );
+        await poleDisplayService.sendLines(formatted, poleDisplayService.centerText('PLEASE PAY', 20));
+      } catch {
+        // Silently ignore if bridge / serial device is offline
+      }
+    },
+    [enabled]
+  );
+
+  const clearDisplay = useCallback(async () => {
     if (!enabled) return;
-
     try {
-      const builder = new EscPosBuilder();
-      builder
-        .init()
-        .text(`${label}:\n`)
-        .text(`LKR ${amount.toFixed(2)}\n`);
-
-      const rawBase64 = builder.toBase64();
-      await fetch(`${bridgeUrlRef.current}/print`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ type: 'escpos', printer: 'PoleDisplay', data: rawBase64 }),
-      }).catch(() => null);
-    } catch (error: any) {
-      // silently ignore if bridge is offline
+      await poleDisplayService.clearDisplay();
+    } catch {
+      // Silently ignore
     }
-  };
-
-  const clearDisplay = async () => {
-    if (!enabled) return;
-
-    try {
-      const builder = new EscPosBuilder();
-      builder.init();
-      const rawBase64 = builder.toBase64();
-      await fetch(`${bridgeUrlRef.current}/print`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ type: 'escpos', printer: 'PoleDisplay', data: rawBase64 }),
-      }).catch(() => null);
-    } catch (error: any) {
-      // silently ignore
-    }
-  };
+  }, [enabled]);
 
   return {
     showAmount,

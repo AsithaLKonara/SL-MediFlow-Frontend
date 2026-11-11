@@ -1,15 +1,20 @@
 "use client";
 
 import { useCartSync } from "../frontdesk/hooks/useCartSync";
-import { ShoppingBag, BellRing, Receipt, Maximize } from "lucide-react";
+import { ShoppingBag, BellRing, Receipt, Maximize, CheckCircle2 } from "lucide-react";
 import Image from "next/image";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import {
+  CUSTOMER_DISPLAY_CHANNEL,
+  type CustomerDisplayState,
+} from "@/services/hardware.service";
 
 import { useEffect, useState } from "react";
 import { io, Socket } from "socket.io-client";
 
 export default function CustomerDisplayPage() {
   const { state } = useCartSync(false); // Receiver
+  const [broadcastState, setBroadcastState] = useState<CustomerDisplayState | null>(null);
   const [mounted, setMounted] = useState(false);
   const [calledTokens, setCalledTokens] = useState<{ id: string; number: string; doctor: string; room?: string; specialty?: string }[]>([]);
 
@@ -54,7 +59,18 @@ export default function CustomerDisplayPage() {
       }
     });
 
+    let channel: BroadcastChannel | null = null;
+    if (typeof window !== "undefined" && "BroadcastChannel" in window) {
+      channel = new BroadcastChannel(CUSTOMER_DISPLAY_CHANNEL);
+      channel.onmessage = (event: MessageEvent<CustomerDisplayState>) => {
+        if (event.data) {
+          setBroadcastState(event.data);
+        }
+      };
+    }
+
     return () => {
+      channel?.close();
       socket.disconnect();
     };
   }, []);
@@ -62,6 +78,16 @@ export default function CustomerDisplayPage() {
   if (!mounted) {
     return <div className="flex h-screen w-full bg-background flex-col items-center justify-center text-muted-foreground">Loading Display...</div>;
   }
+
+  const displayCart = broadcastState?.cart ?? state.cart;
+  const displaySubtotal = broadcastState ? broadcastState.subtotalLkr : state.subtotal;
+  const displayDiscount = broadcastState ? broadcastState.discountLkr : (state.discountAmount || 0);
+  const displayDiscountLabel = broadcastState?.discountLabel || state.discountLabel || "Discount";
+  const displayTotal = broadcastState ? broadcastState.totalLkr : state.total;
+  const activePaymentMethod = broadcastState?.paymentMethod ?? state.checkout?.method ?? null;
+  const isPayingQrOrBank =
+    (broadcastState?.status === "PAYMENT" || state.checkout?.status === "PAYING") &&
+    (activePaymentMethod === "BANK" || activePaymentMethod === "QR");
 
   return (
     <div className="flex flex-col lg:flex-row min-h-screen w-full lg:h-screen lg:overflow-hidden">
@@ -151,60 +177,95 @@ export default function CustomerDisplayPage() {
         </div>
 
         <div className="flex-1 bg-card border border-border rounded-2xl overflow-hidden flex flex-col">
-          <div className="flex-1 overflow-auto">
-            <Table>
-              <TableHeader className="bg-background">
-                <TableRow className="border-border border-b-2">
-                  <TableHead className="text-base md:text-lg py-3 md:py-4">Item</TableHead>
-                  <TableHead className="text-base md:text-lg py-3 md:py-4 text-center">Qty</TableHead>
-                  <TableHead className="text-base md:text-lg py-3 md:py-4 text-right">Amount</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {state.cart.map((item) => (
-                  <TableRow key={item.id} className="border-border">
-                    <TableCell className="text-lg md:text-xl font-medium py-3 md:py-4">{item.name}</TableCell>
-                    <TableCell className="text-lg md:text-xl text-center text-muted-foreground py-3 md:py-4">{item.qty}</TableCell>
-                    <TableCell className="text-lg md:text-xl text-right py-3 md:py-4">LKR {(item.price * item.qty).toFixed(2)}</TableCell>
+          {broadcastState?.status === "COMPLETED" ? (
+            <div className="flex-1 flex flex-col items-center justify-center p-8 text-center animate-in zoom-in-95">
+              <CheckCircle2 className="w-16 h-16 text-emerald-500 mb-4" />
+              <h3 className="text-3xl md:text-4xl font-black text-foreground mb-2">Payment Completed!</h3>
+              <p className="text-lg text-muted-foreground mb-6">
+                Thank you for visiting {broadcastState.storeName || "AMAZ Hospital"}.
+              </p>
+              {broadcastState.changeDueLkr !== undefined && broadcastState.changeDueLkr > 0 && (
+                <div className="px-6 py-3 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 text-2xl md:text-3xl font-bold">
+                  Change Due: LKR {broadcastState.changeDueLkr.toFixed(2)}
+                </div>
+              )}
+            </div>
+          ) : (
+            <div className="flex-1 overflow-auto flex flex-col">
+              {broadcastState?.status === "SCANNING" && broadcastState.lastScannedItem && (
+                <div className="px-5 py-3 bg-primary/5 border-b border-primary/20 flex items-center justify-between gap-4 shrink-0">
+                  <div className="min-w-0">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-primary block">
+                      Last Added Item
+                    </span>
+                    <p className="text-base md:text-lg font-bold text-foreground truncate">
+                      {broadcastState.lastScannedItem.name}
+                    </p>
+                  </div>
+                  <div className="text-right shrink-0">
+                    <span className="text-xs text-muted-foreground block">
+                      Qty: {broadcastState.lastScannedItem.qty}
+                    </span>
+                    <span className="text-lg font-bold text-primary">
+                      LKR {broadcastState.lastScannedItem.priceLkr.toFixed(2)}
+                    </span>
+                  </div>
+                </div>
+              )}
+              <Table>
+                <TableHeader className="bg-background">
+                  <TableRow className="border-border border-b-2">
+                    <TableHead className="text-base md:text-lg py-3 md:py-4">Item</TableHead>
+                    <TableHead className="text-base md:text-lg py-3 md:py-4 text-center">Qty</TableHead>
+                    <TableHead className="text-base md:text-lg py-3 md:py-4 text-right">Amount</TableHead>
                   </TableRow>
-                ))}
-                {state.cart.length === 0 && (
-                  <TableRow>
-                    <TableCell colSpan={3} className="h-40 md:h-48 text-center text-lg md:text-xl text-muted-foreground">
-                      <div className="flex flex-col items-center gap-3 md:gap-4 justify-center">
-                        <ShoppingBag className="w-10 h-10 md:w-12 md:h-12 opacity-50" />
-                        No items scanned yet
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                )}
-              </TableBody>
-            </Table>
-          </div>
+                </TableHeader>
+                <TableBody>
+                  {displayCart.map((item) => (
+                    <TableRow key={item.id} className="border-border">
+                      <TableCell className="text-lg md:text-xl font-medium py-3 md:py-4">{item.name}</TableCell>
+                      <TableCell className="text-lg md:text-xl text-center text-muted-foreground py-3 md:py-4">{item.qty}</TableCell>
+                      <TableCell className="text-lg md:text-xl text-right py-3 md:py-4">LKR {(item.price * item.qty).toFixed(2)}</TableCell>
+                    </TableRow>
+                  ))}
+                  {displayCart.length === 0 && (
+                    <TableRow>
+                      <TableCell colSpan={3} className="h-40 md:h-48 text-center text-lg md:text-xl text-muted-foreground">
+                        <div className="flex flex-col items-center gap-3 md:gap-4 justify-center">
+                          <ShoppingBag className="w-10 h-10 md:w-12 md:h-12 opacity-50" />
+                          No items scanned yet
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  )}
+                </TableBody>
+              </Table>
+            </div>
+          )}
 
           {/* Totals Footer */}
           <div className="bg-background p-4 md:p-8 border-t-2 border-border space-y-3 md:space-y-4">
             <div className="flex justify-between text-xl md:text-2xl text-muted-foreground">
               <span>Subtotal</span>
-              <span>LKR {state.subtotal.toFixed(2)}</span>
+              <span>LKR {displaySubtotal.toFixed(2)}</span>
             </div>
-            {state.discountAmount && state.discountAmount > 0 ? (
+            {displayDiscount > 0 ? (
               <div className="flex justify-between text-xl md:text-2xl text-emerald-500 font-semibold">
-                <span>{state.discountLabel || "Discount"}</span>
-                <span>- LKR {state.discountAmount.toFixed(2)}</span>
+                <span>{displayDiscountLabel}</span>
+                <span>- LKR {displayDiscount.toFixed(2)}</span>
               </div>
             ) : null}
             <div className="flex justify-between text-3xl md:text-5xl font-bold text-primary pt-3 md:pt-4 border-t border-border">
               <span>Total</span>
-              <span>LKR {state.total.toFixed(2)}</span>
+              <span>LKR {displayTotal.toFixed(2)}</span>
             </div>
           </div>
         </div>
 
         {/* Payment Overlay */}
-        {state.checkout?.status === "PAYING" && (state.checkout.method === "BANK" || state.checkout.method === "QR") && (
+        {isPayingQrOrBank && (
           <div className="absolute inset-4 md:inset-8 bg-card/95 backdrop-blur-md border border-border rounded-2xl flex flex-col items-center justify-center p-8 text-center animate-in zoom-in-95 z-50 shadow-2xl">
-            {state.checkout.method === "QR" ? (
+            {activePaymentMethod === "QR" ? (
               <>
                 <div className="w-64 h-64 bg-card text-card-foreground p-4 rounded-xl shadow-lg flex items-center justify-center mb-6">
                   {/* Placeholder for actual QR code */}
@@ -213,7 +274,7 @@ export default function CustomerDisplayPage() {
                   </div>
                 </div>
                 <h2 className="text-3xl font-bold text-primary mb-2">Scan to Pay</h2>
-                <p className="text-xl text-muted-foreground">Amount: LKR {state.total.toFixed(2)}</p>
+                <p className="text-xl text-muted-foreground">Amount: LKR {displayTotal.toFixed(2)}</p>
               </>
             ) : (
               <>
@@ -229,7 +290,7 @@ export default function CustomerDisplayPage() {
                   <p className="text-muted-foreground text-sm">Account Number</p>
                   <p className="text-2xl font-mono font-bold text-primary">1000 234 5678</p>
                 </div>
-                <p className="text-xl text-muted-foreground">Amount: LKR {state.total.toFixed(2)}</p>
+                <p className="text-xl text-muted-foreground">Amount: LKR {displayTotal.toFixed(2)}</p>
               </>
             )}
           </div>
