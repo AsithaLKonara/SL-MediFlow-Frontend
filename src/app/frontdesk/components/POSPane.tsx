@@ -1433,7 +1433,11 @@ export function POSPane() {
                       });
                       if (resToken.ok) {
                         const tokenRes = await resToken.json();
-                        tokenResultTokens = tokenRes.data.tokens || [];
+                        tokenResultTokens = (tokenRes.data.tokens || []).map((t: any) => ({
+                          ...t,
+                          roomNumber: t.roomNumber || pendingTokenPayload?.roomNumber || null,
+                          patientAge: t.patientAge || pendingTokenPayload?.ageFallback || null
+                        }));
                         if (tokenRes.data.invoice) {
                            createdInvoiceId = tokenRes.data.invoice.id;
                            tokenRes.data.invoice.lineItems.forEach((li: any) => {
@@ -1478,11 +1482,12 @@ export function POSPane() {
                               refNo: t.bookingReference || t.refNo,
                               tokenNumber: t.tokenNumber,
                               department: t.department,
-                              doctorName: t.User?.fullName || apptRes.data.doctorName || "General",
-                              patientName: t.Patient?.fullName || apptRes.data.patientName || "Walk-in",
+                              doctorName: t.User?.fullName || t.doctorName || apptRes.data.doctorName || "General",
+                              patientName: t.Patient?.fullName || t.patientName || apptRes.data.patientName || "Walk-in",
+                              patientAge: t.patientAge || t.Patient?.ageFallback || t.Patient?.age || pendingAppointmentPayload?.patientAge || null,
                               status: t.status,
                               appointmentDate: t.appointmentDate,
-                              roomNumber: t.roomNumber || t.User?.roomNumber || null
+                              roomNumber: t.roomNumber || t.room?.roomNumber || t.User?.room?.roomNumber || t.User?.roomNumber || pendingAppointmentPayload?.roomNumber || null
                             });
                           });
                         } else {
@@ -1493,9 +1498,10 @@ export function POSPane() {
                             department: apptRes.data.department || "CONSULTATION",
                             doctorName: apptRes.data.doctorName || pendingAppointmentPayload.doctorName,
                             patientName: apptRes.data.patientName || pendingAppointmentPayload.patientName,
+                            patientAge: apptRes.data.appointment?.Patient?.ageFallback || apptRes.data.appointment?.Patient?.age || pendingAppointmentPayload?.patientAge || null,
                             status: apptRes.data.appointment?.status || "WAITING",
                             appointmentDate: apptRes.data.appointment?.appointmentDate || new Date().toISOString(),
-                            roomNumber: apptRes.data.appointment?.roomNumber || null
+                            roomNumber: apptRes.data.appointment?.room?.roomNumber || apptRes.data.appointment?.roomNumber || apptRes.data.appointment?.User?.room?.roomNumber || pendingAppointmentPayload?.roomNumber || null
                           });
                         }
 

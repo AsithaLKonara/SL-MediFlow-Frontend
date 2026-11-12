@@ -104,12 +104,16 @@ export function PhoneBookingPane() {
           const consultAppt = data.data.allAppointments?.find((a: any) => a.department === "CONSULTATION") || data.data.appointment;
           const docInfo = doctors.find(d => d.id === consultAppt?.doctorId || d.fullName === consultAppt?.User?.fullName);
           const isUpfront = consultAppt?.User?.feeType === "UPFRONT" || docInfo?.feeType === "UPFRONT" || false;
+          const patientAge = data.data.appointment?.Patient?.ageFallback || data.data.appointment?.Patient?.age || (data.data.appointment?.Patient?.dateOfBirth ? (new Date().getFullYear() - new Date(data.data.appointment.Patient.dateOfBirth).getFullYear()) : null);
+          const roomNumber = consultAppt?.room?.roomNumber || consultAppt?.User?.room?.roomNumber || data.data.appointment?.room?.roomNumber || data.data.appointment?.User?.room?.roomNumber || docInfo?.roomNumber || null;
           sendAppointmentToPOS({
             appointmentId: data.data.appointment?.id || appt.id,
             tokenNumber: data.data.appointment?.tokenNumber || appt.tokenNumber,
             bookingReference: data.data.appointment?.bookingReference || appt.bookingReference,
             patientName: data.data.appointment?.Patient?.fullName || appt.Patient?.fullName || appt.patientName,
+            patientAge: patientAge,
             doctorName: consultAppt?.User?.fullName || data.data.appointment?.User?.fullName || appt.User?.fullName || appt.doctorName,
+            roomNumber: roomNumber,
             fee: consultAppt?.User?.consultationFee || data.data.appointment?.User?.consultationFee || docInfo?.consultationFee || 2500,
             isUpfront: isUpfront,
             invoice: data.data.invoice,
@@ -129,13 +133,17 @@ export function PhoneBookingPane() {
     const docName = consultAppt.User?.fullName || consultAppt.doctorName || appt.User?.fullName || appt.doctorName;
     const docInfo = doctors.find(d => d.fullName === docName || d.id === consultAppt.doctorId || d.id === appt.doctorId);
     const isUpfront = consultAppt.User?.feeType === "UPFRONT" || docInfo?.feeType === "UPFRONT" || false;
+    const fallbackAge = appt.Patient?.ageFallback || (appt.Patient?.dateOfBirth ? (new Date().getFullYear() - new Date(appt.Patient.dateOfBirth).getFullYear()) : null);
+    const fallbackRoom = consultAppt.room?.roomNumber || consultAppt.User?.room?.roomNumber || docInfo?.roomNumber || null;
 
     sendAppointmentToPOS({
       appointmentId: appt.id,
       tokenNumber: appt.tokenNumber,
       bookingReference: appt.bookingReference,
       patientName: appt.Patient?.fullName || appt.patientName,
+      patientAge: fallbackAge,
       doctorName: docName,
+      roomNumber: fallbackRoom,
       fee: consultAppt?.User?.consultationFee || docInfo?.consultationFee || 2500,
       isUpfront: isUpfront,
       allAppointments: appt.groupedTokens || [appt]
@@ -466,6 +474,7 @@ export function PhoneBookingPane() {
         ageFallback: patientAge ? parseInt(patientAge, 10) : undefined,
         doctorId: selectedDocId,
         doctorName: selectedDoc?.fullName,
+        roomNumber: selectedDoc?.roomNumber || undefined,
         doctorTokenNumber: selectedDocToken || undefined,
         tests,
         testIds: Array.from(selectedTestIds),
@@ -783,7 +792,7 @@ export function PhoneBookingPane() {
                             </span>
                           )}
                         </div>
-                        <ScrollArea className="flex-1 p-2">
+                        <div className="flex-1 min-h-0 overflow-y-auto p-2 scrollbar-thin max-h-[160px]" data-testid="doctor-phone-tokens-matrix">
                           <div className="grid grid-cols-5 gap-2">
                             {docTokens.map(t => {
                               const isBooked = t.status !== "AVAILABLE";
@@ -804,7 +813,7 @@ export function PhoneBookingPane() {
                               );
                             })}
                           </div>
-                        </ScrollArea>
+                        </div>
                       </div>
                     </div>
                   </div>

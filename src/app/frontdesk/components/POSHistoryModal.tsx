@@ -94,8 +94,9 @@ export function POSHistoryModal() {
         status: item.token.status || item.appointmentStatus,
         doctorName: item.token.doctorName || item.doctorName,
         patientName: item.Patient?.fullName || item.token.patientName || "Walk-in Patient",
+        patientAge: item.token.patientAge || item.Patient?.ageFallback || (item.Patient?.dateOfBirth ? (new Date().getFullYear() - new Date(item.Patient.dateOfBirth).getFullYear()) : null),
         appointmentDate: item.token.appointmentDate || item.createdAt,
-        roomNumber: item.token.roomNumber || item.roomNumber
+        roomNumber: item.token.roomNumber || item.roomNumber || item.room?.roomNumber || item.Doctor?.room?.roomNumber || null
       }];
     }
 

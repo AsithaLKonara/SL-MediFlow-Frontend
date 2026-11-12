@@ -169,6 +169,13 @@ export const TokenThermalReceipt = React.forwardRef<HTMLDivElement, TokenThermal
                     </div>
                   )}
 
+                  {token.patientAge && (
+                    <div className="flex justify-between items-start">
+                      <span className="font-bold">Age:</span>
+                      <span className="text-right font-semibold">{token.patientAge} yrs</span>
+                    </div>
+                  )}
+
                   <div className="flex justify-between">
                     <span className="font-bold">Date:</span>
                     <span suppressHydrationWarning>{formattedDate(token.appointmentDate)}</span>

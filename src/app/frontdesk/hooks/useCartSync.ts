@@ -88,6 +88,8 @@ export type TokenPayload = {
   ageFallback?: number;
   doctorId: string | null;
   doctorName?: string;
+  roomNumber?: string;
+  roomId?: string;
   doctorFee?: number;
   doctorTokenNumber?: number;
   isUpfront?: boolean;
@@ -108,7 +110,9 @@ export type TokenPayload = {
 export type AppointmentPayload = {
   appointmentId: string;
   doctorName?: string;
+  roomNumber?: string;
   patientName?: string;
+  patientAge?: string | number;
   tokenNumber: string;
   fee: number;
   isUpfront: boolean;

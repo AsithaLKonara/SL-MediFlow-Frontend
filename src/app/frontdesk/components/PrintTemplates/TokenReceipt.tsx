@@ -5,10 +5,11 @@ export const TokenReceipt = React.forwardRef<HTMLDivElement, {
   tokenId?: string;
   tokenNumber: string;
   patientName?: string;
+  patientAge?: string | number;
   doctorName: string;
   date: string;
   roomNumber?: string;
-}>(({ tokenId, tokenNumber, patientName, doctorName, date, roomNumber }, ref) => {
+}>(({ tokenId, tokenNumber, patientName, patientAge, doctorName, date, roomNumber }, ref) => {
   const displayToken = /[a-zA-Z]/.test(tokenNumber) ? tokenNumber : String(tokenNumber.replace(/\D/g, '')).padStart(2, '0');
   
   return (
@@ -57,7 +58,16 @@ export const TokenReceipt = React.forwardRef<HTMLDivElement, {
         {patientName && (
           <div className="flex justify-between">
             <span className="font-bold">Patient:</span>
-            <span className="max-w-[150px] truncate">{patientName}</span>
+            <span className="max-w-[150px] truncate">
+              {patientName}
+              {patientAge ? ` (${patientAge}y)` : ""}
+            </span>
+          </div>
+        )}
+        {patientAge && (
+          <div className="flex justify-between">
+            <span className="font-bold">Age:</span>
+            <span>{patientAge} yrs</span>
           </div>
         )}
         <div className="flex justify-between">

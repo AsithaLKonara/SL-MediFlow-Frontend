@@ -6,6 +6,7 @@ export interface BillReceiptProps {
   doctorName?: string;
   roomNumber?: string;
   patientName: string;
+  patientAge?: string | number;
   date: string;
   invoice: {
     id: string;
@@ -25,7 +26,7 @@ export interface BillReceiptProps {
 }
 
 export const BillReceipt = forwardRef<HTMLDivElement, BillReceiptProps>(
-  ({ queueNumber, doctorName, roomNumber, patientName, date, invoice }, ref) => {
+  ({ queueNumber, doctorName, roomNumber, patientName, patientAge, date, invoice }, ref) => {
     return (
       <div ref={ref} className="w-[290px] mx-auto box-border bg-white text-black px-3.5 pt-1.5 pb-8 font-sans print:w-[290px] print:px-3.5 print:pt-1 print:pb-12 leading-tight">
         <style dangerouslySetInnerHTML={{ __html: `
@@ -64,8 +65,14 @@ export const BillReceipt = forwardRef<HTMLDivElement, BillReceiptProps>(
         <div className="space-y-1 mb-4 text-sm border-b-2 border-dashed border-black pb-4">
           <div className="flex justify-between">
             <span className="font-bold">Patient:</span>
-            <span>{patientName}</span>
+            <span>{patientName}{patientAge ? ` (${patientAge}y)` : ""}</span>
           </div>
+          {patientAge && (
+            <div className="flex justify-between">
+              <span className="font-bold">Age:</span>
+              <span>{patientAge} yrs</span>
+            </div>
+          )}
           {doctorName && (
             <div className="flex justify-between">
               <span className="font-bold">Doctor:</span>

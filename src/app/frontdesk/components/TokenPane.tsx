@@ -92,6 +92,7 @@ interface GeneratedToken {
   department: string;
   date: string;
   patientName: string;
+  patientAge?: string | number;
   patientId?: string;
   tests?: string[];
   visitId?: string;
@@ -547,6 +548,7 @@ export function TokenPane() {
       ageFallback: patientAge ? parseInt(patientAge, 10) : undefined,
       doctorId: selectedDocId,
       doctorName: selectedDoc?.fullName,
+      roomNumber: selectedDoc?.roomNumber || undefined,
       doctorFee,
       doctorTokenNumber: selectedDocToken || undefined,
       isUpfront,
@@ -818,6 +820,7 @@ export function TokenPane() {
             tokenNumber={generatedToken.queueNumber}
             doctorName={generatedToken.doctorName}
             patientName={generatedToken.patientName}
+            patientAge={generatedToken.patientAge}
             date={new Date().toLocaleDateString()}
             roomNumber={generatedToken.roomNumber}
           />
@@ -829,6 +832,7 @@ export function TokenPane() {
             doctorName={generatedToken.doctorName}
             roomNumber={generatedToken.roomNumber}
             patientName={generatedToken.patientName}
+            patientAge={generatedToken.patientAge}
             date={new Date().toISOString()}
             invoice={generatedToken.invoice}
           />
@@ -1160,7 +1164,7 @@ export function TokenPane() {
                             </span>
                           )}
                         </div>
-                        <ScrollArea className="flex-1 p-2">
+                        <div className="flex-1 min-h-0 overflow-y-auto p-2 scrollbar-thin max-h-[160px]" data-testid="doctor-tokens-matrix">
                           <div className="grid grid-cols-5 gap-2">
                             {docTokens.map(t => {
                               const isBooked = t.status !== "AVAILABLE";
@@ -1182,7 +1186,7 @@ export function TokenPane() {
                               );
                             })}
                           </div>
-                        </ScrollArea>
+                        </div>
                       </div>
                     </div>
                   </div>
