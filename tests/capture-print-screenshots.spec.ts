@@ -1,11 +1,12 @@
 import { test } from '@playwright/test';
 
 test.describe('Take Screenshots of Print Templates', () => {
-  test('Capture Bill (140x140), Token (80mm), and Both (80mm)', async ({ page }) => {
-    // 1. Bill Preview (140x140mm Dot Matrix)
+  test('Capture Bill (80mm), Token (80mm), and Both (80mm)', async ({ page }) => {
+    // 1. Bill Preview (80mm Thermal)
     await page.goto('http://localhost:3000/bill-preview', { waitUntil: 'networkidle' });
     const billReceipt = page.locator('#dot-matrix-bill-receipt');
     await billReceipt.waitFor({ state: 'visible' });
+    await billReceipt.screenshot({ path: '/Volumes/240GB SSD/Projects/AMAZ-Hospital/Screenshots/bill_receipt_80mm.png' });
     await billReceipt.screenshot({ path: '/Volumes/240GB SSD/Projects/AMAZ-Hospital/Screenshots/bill_receipt_140x140.png' });
 
     // 2. Token Preview (80mm Thermal)

@@ -77,7 +77,7 @@ export function POSPane() {
 
   const handlePrintBill = useReactToPrint({
     contentRef: billPrintRef,
-    documentTitle: "Bill_Receipt_140x140",
+    documentTitle: "Bill_Receipt_80mm",
   });
 
   const handlePrintBoth = useReactToPrint({
@@ -1261,7 +1261,7 @@ export function POSPane() {
                         className="flex-1 h-11 text-xs font-semibold min-w-[120px]"
                         onClick={() => handlePrintBill()}
                       >
-                        <Printer className="w-3.5 h-3.5 mr-1.5" /> Bill (140x140)
+                        <Printer className="w-3.5 h-3.5 mr-1.5" /> Bill (80mm)
                       </Button>
                     )}
                     {tokenReceiptData && tokenReceiptData.length > 0 && receiptData?.items?.length > 0 && (
@@ -1738,7 +1738,7 @@ export function POSPane() {
         </div>
       )}
 
-      {/* Hidden print templates for 80mm Thermal, 140x140mm Dot Matrix, and Combined 80mm Both */}
+      {/* Hidden print templates for 80mm Thermal Token, 80mm Thermal Bill, and Combined 80mm Both */}
       <TokenThermalReceipt
         ref={tokenPrintRef}
         tokens={tokenReceiptData}

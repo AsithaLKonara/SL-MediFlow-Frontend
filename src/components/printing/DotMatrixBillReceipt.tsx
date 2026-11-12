@@ -100,16 +100,15 @@ export const DotMatrixBillReceipt = React.forwardRef<HTMLDivElement, DotMatrixBi
       (receiptData.receiptId ? get10DigitBarcode(receiptData.receiptId) : null);
 
     return (
-      <div className={forceVisible ? "block h-full" : "hidden"}>
+      <div className={forceVisible ? "block" : "hidden"}>
         {/*
-          140mm x 140mm Dot Matrix Form Box.
-          Total size constrained to 132mm x 132mm to safely fit within 140mm x 140mm paper
-          allowing 4mm page margins without triggering unwanted Form-Feed (FF).
+          80mm Thermal Bill Receipt Box.
+          Width constrained to 290px (~76-80mm printable thermal width) with auto height for roll paper.
         */}
         <div
           ref={ref}
           id="dot-matrix-bill-receipt"
-          className="w-[132mm] h-[132mm] max-h-[132mm] mx-auto box-border bg-white text-black p-[3mm] font-mono text-[11px] leading-tight flex flex-col justify-between overflow-hidden print:w-[132mm] print:h-[132mm] print:max-h-[132mm] print:p-[3mm]"
+          className="w-[290px] mx-auto box-border bg-white text-black px-3.5 pt-1.5 pb-8 font-mono text-xs leading-tight print:w-[290px] print:px-3.5 print:pt-1 print:pb-16"
           style={{ boxSizing: "border-box" }}
         >
           <style
@@ -117,208 +116,201 @@ export const DotMatrixBillReceipt = React.forwardRef<HTMLDivElement, DotMatrixBi
               __html: `
             @media print {
               @page {
-                size: 140mm 140mm;
-                margin: 4mm 4mm 4mm 4mm;
+                size: 80mm auto;
+                margin: 0mm 2mm 5mm 2mm;
               }
-              body {
-                -webkit-print-color-adjust: exact;
-                print-color-adjust: exact;
-                margin: 0;
-                padding: 0;
-                background: #ffffff;
+              html, body {
+                width: 80mm !important;
+                min-width: 80mm !important;
+                max-width: 80mm !important;
+                height: auto !important;
+                min-height: auto !important;
+                max-height: none !important;
+                overflow: visible !important;
+                margin: 0 !important;
+                padding: 0 !important;
+                background: #ffffff !important;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+              }
+              #dot-matrix-bill-receipt {
+                width: 290px !important;
+                max-width: 290px !important;
+                height: auto !important;
+                overflow: visible !important;
+                page-break-inside: avoid !important;
+                break-inside: avoid !important;
               }
             }
           `,
             }}
           />
 
-          {/* Top Section: Header & Metadata */}
-          <div>
-            {/* Hospital Header */}
-            <div className="text-center border-b-2 border-black pb-1 mb-1">
-              <h1 className="text-sm font-black tracking-wider uppercase">AMAZ HOSPITAL</h1>
-              <p className="text-[10px] font-semibold">Debarawewa, Tissamaharama | 0472239090</p>
-              <div className="flex justify-between items-center text-[9px] mt-0.5 border-t border-dotted border-black/50 pt-0.5">
-                <span className="font-bold tracking-widest uppercase">OFFICIAL BILL RECEIPT</span>
-                <span>amazhospital.lk</span>
-              </div>
+          {/* Hospital Header with Logo */}
+          <div className="text-center mb-3 border-b-2 border-black pb-2">
+            <div className="flex justify-center mb-1">
+              <img
+                src="/logo.png"
+                alt="AMAZ Hospital Logo"
+                className="w-[170px] h-auto object-contain mx-auto print:grayscale print:contrast-150"
+              />
             </div>
-
-            {/* Metadata Grid */}
-            <div className="grid grid-cols-2 gap-x-2 text-[10px] border-b border-black/60 pb-1 mb-1">
-              <div className="space-y-0.5">
-                <div className="flex">
-                  <span className="font-bold w-14">Bill #:</span>
-                  <span className="font-bold">{invoiceNumber}</span>
-                </div>
-                <div className="flex">
-                  <span className="font-bold w-14">Date:</span>
-                  <span suppressHydrationWarning>{formattedDate}</span>
-                </div>
-                <div className="flex">
-                  <span className="font-bold w-14">Cashier:</span>
-                  <span className="truncate max-w-[120px]">{effectiveCashier}</span>
-                </div>
-                <div className="flex">
-                  <span className="font-bold w-14">Pay Mode:</span>
-                  <span className="font-bold uppercase">{receiptData.paymentMethod || "CASH"}</span>
-                </div>
-              </div>
-
-              <div className="space-y-0.5">
-                <div className="flex items-center">
-                  <span className="font-bold w-14">Token #:</span>
-                  {receiptData.tokenNumber ? (
-                    <span className="font-black px-1 border border-black bg-white text-[11px] leading-tight">
-                      {receiptData.tokenNumber}
-                    </span>
-                  ) : (
-                    <span>-</span>
-                  )}
-                </div>
-                <div className="flex">
-                  <span className="font-bold w-14">Patient:</span>
-                  <span className="font-semibold truncate max-w-[120px]">
-                    {receiptData.patientName || "Walk-in Patient"}
-                  </span>
-                </div>
-                {receiptData.doctorName ? (
-                  <div className="flex">
-                    <span className="font-bold w-14">Doctor:</span>
-                    <span className="truncate max-w-[120px]">
-                      {receiptData.doctorName.startsWith("Dr.")
-                        ? receiptData.doctorName
-                        : `Dr. ${receiptData.doctorName}`}
-                    </span>
-                  </div>
-                ) : (
-                  <div className="flex">
-                    <span className="font-bold w-14">Doctor:</span>
-                    <span className="text-gray-500">-</span>
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {/* Items Table */}
-            <div className="w-full">
-              <table className="w-full text-[10px] border-collapse">
-                <thead>
-                  <tr className="border-b border-black font-bold text-left">
-                    <th className="py-0.5 w-[55%]">Item Description</th>
-                    <th className="py-0.5 text-center w-[10%]">Qty</th>
-                    <th className="py-0.5 text-right w-[17%]">Price</th>
-                    <th className="py-0.5 text-right w-[18%]">Total</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {(receiptData.items || []).slice(0, 6).map((item, idx) => {
-                    const desc = item.name || item.description || "Service/Item";
-                    const qty = item.qty ?? item.quantity ?? 1;
-                    const price = item.price ?? item.unitPrice ?? 0;
-                    const lineTotal = item.total ?? price * qty;
-                    const isPharmacy = isMedicineItem(item);
-
-                    return (
-                      <tr
-                        key={item.id || idx}
-                        className="align-top border-b border-dotted border-black/30"
-                      >
-                        <td className="py-0.5 pr-1 truncate max-w-[160px]">{desc}</td>
-                        <td className="py-0.5 text-center font-semibold">{qty}</td>
-                        {/* Medicine prices are hidden — only service/consultation fees show unit price */}
-                        <td className="py-0.5 text-right text-gray-400">
-                          {isPharmacy ? "—" : price.toFixed(2)}
-                        </td>
-                        <td className="py-0.5 text-right font-semibold text-gray-400">
-                          {isPharmacy ? "—" : lineTotal.toFixed(2)}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                  {/* If more than 6 items exist, summarize remaining to prevent page overflow */}
-                  {(receiptData.items || []).length > 6 && (
-                    <tr className="border-b border-dotted border-black/30 italic text-[9px]">
-                      <td colSpan={4} className="py-0.5 text-center">
-                        + {(receiptData.items || []).length - 6} additional item(s) (see system record)
-                      </td>
-                    </tr>
-                  )}
-                  {/* Disclaimer row when medicines are present */}
-                  {hasMedicines && (
-                    <tr>
-                      <td colSpan={4} className="pt-0.5 pb-0 italic text-[8px] text-gray-500">
-                        * Medicine prices shown as summary total below.
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
+            <h1 className="text-sm font-black tracking-wider uppercase">AMAZ HOSPITAL</h1>
+            <p className="text-xs font-bold uppercase tracking-widest mt-0.5">Pharmacy / POS</p>
+            <p className="text-[11px] font-medium mt-0.5">0472239090 | amazhospital.lk</p>
+            <p className="text-[10px]">Debarawewa, Tissamaharama</p>
+            <div className="mt-1.5 border-t border-dashed border-black pt-1">
+              <span className="text-xs font-black uppercase tracking-wider">OFFICIAL BILL RECEIPT</span>
             </div>
           </div>
 
-          {/* Bottom Section: Totals, Barcode & Footer */}
-          <div className="border-t-2 border-black pt-1">
-            <div className="grid grid-cols-2 gap-2 text-[10px] mb-1">
-              {/* Left Column: Medicine Breakdown & Tender details */}
-              <div className="space-y-0.5">
+          {/* Metadata Section */}
+          <div className="mb-3 text-xs space-y-0.5 border-b border-black pb-2">
+            <div className="flex justify-between">
+              <span className="font-bold">Bill #:</span>
+              <span className="font-bold">{invoiceNumber}</span>
+            </div>
+            {receiptData.tokenNumber ? (
+              <div className="flex justify-between items-center">
+                <span className="font-bold">Token #:</span>
+                <span className="font-black px-1.5 py-0.5 border border-black bg-white text-xs leading-none">
+                  {receiptData.tokenNumber}
+                </span>
+              </div>
+            ) : null}
+            <div className="flex justify-between">
+              <span className="font-bold">Date:</span>
+              <span suppressHydrationWarning>{formattedDate}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="font-bold">Patient:</span>
+              <span className="font-semibold truncate max-w-[170px]">
+                {receiptData.patientName || "Walk-in Patient"}
+                {receiptData.patientAge ? ` (${receiptData.patientAge}y)` : ""}
+              </span>
+            </div>
+            {receiptData.doctorName && (
+              <div className="flex justify-between">
+                <span className="font-bold">Doctor:</span>
+                <span className="truncate max-w-[170px]">
+                  {receiptData.doctorName.startsWith("Dr.")
+                    ? receiptData.doctorName
+                    : `Dr. ${receiptData.doctorName}`}
+                </span>
+              </div>
+            )}
+            <div className="flex justify-between">
+              <span className="font-bold">Cashier:</span>
+              <span className="truncate max-w-[170px]">{effectiveCashier}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="font-bold">Pay Mode:</span>
+              <span className="font-bold uppercase">{receiptData.paymentMethod || "CASH"}</span>
+            </div>
+          </div>
+
+          {/* Items Table */}
+          <div className="w-full mb-2">
+            <table className="w-full text-xs border-collapse">
+              <thead>
+                <tr className="border-b border-black font-bold text-left">
+                  <th className="py-1 w-[46%]">Item Description</th>
+                  <th className="py-1 text-center w-[14%]">Qty</th>
+                  <th className="py-1 text-right w-[20%]">Price</th>
+                  <th className="py-1 text-right w-[20%]">Total</th>
+                </tr>
+              </thead>
+              <tbody>
+                {(receiptData.items || []).map((item, idx) => {
+                  const desc = item.name || item.description || "Service/Item";
+                  const qty = item.qty ?? item.quantity ?? 1;
+                  const price = item.price ?? item.unitPrice ?? 0;
+                  const lineTotal = item.total ?? price * qty;
+                  const isPharmacy = isMedicineItem(item);
+
+                  return (
+                    <tr
+                      key={item.id || idx}
+                      className="align-top border-b border-dotted border-black/30"
+                    >
+                      <td className="py-1 pr-1 break-words leading-tight">{desc}</td>
+                      <td className="py-1 text-center font-semibold">{qty}</td>
+                      {/* Medicine prices are hidden — only service/consultation fees show unit price */}
+                      <td className="py-1 text-right text-black">
+                        {isPharmacy ? "—" : price.toFixed(2)}
+                      </td>
+                      <td className="py-1 text-right font-semibold text-black">
+                        {isPharmacy ? "—" : lineTotal.toFixed(2)}
+                      </td>
+                    </tr>
+                  );
+                })}
                 {hasMedicines && (
-                  <div className="flex justify-between text-[9px] text-gray-700">
-                    <span>Medicines Total:</span>
-                    <span>LKR {totalMedicines.toFixed(2)}</span>
-                  </div>
+                  <tr>
+                    <td colSpan={4} className="pt-1.5 pb-0.5 italic text-[10px] text-gray-700">
+                      * Medicine prices shown as summary total below.
+                    </td>
+                  </tr>
                 )}
-                {receiptData.receivedAmount !== undefined && receiptData.total > 0 && (
-                  <div className="flex justify-between text-[9px]">
-                    <span>Tendered:</span>
-                    <span>LKR {receiptData.receivedAmount.toFixed(2)}</span>
-                  </div>
-                )}
-                {receiptData.change !== undefined && receiptData.total > 0 && (
-                  <div className="flex justify-between text-[9px] font-bold">
-                    <span>Change:</span>
-                    <span>LKR {receiptData.change.toFixed(2)}</span>
-                  </div>
-                )}
-              </div>
+              </tbody>
+            </table>
+          </div>
 
-              {/* Right Column: Subtotal, Discount & Grand Total */}
-              <div className="space-y-0.5">
-                <div className="flex justify-between">
-                  <span>Subtotal:</span>
-                  <span>LKR {(receiptData.subtotal ?? receiptData.total ?? 0).toFixed(2)}</span>
-                </div>
-                {receiptData.discount !== undefined && receiptData.discount > 0 && (
-                  <div className="flex justify-between font-semibold">
-                    <span>Discount:</span>
-                    <span>- LKR {receiptData.discount.toFixed(2)}</span>
-                  </div>
-                )}
-                <div className="flex justify-between font-black text-xs pt-0.5 border-t border-black">
-                  <span>NET TOTAL:</span>
-                  <span>LKR {(receiptData.total ?? 0).toFixed(2)}</span>
-                </div>
+          {/* Bottom Section: Totals, Barcode & Footer */}
+          <div className="border-t-2 border-black pt-2 mb-3 text-xs space-y-1">
+            <div className="flex justify-between text-sm">
+              <span>Subtotal:</span>
+              <span>LKR {(receiptData.subtotal ?? receiptData.total ?? 0).toFixed(2)}</span>
+            </div>
+            {hasMedicines && (
+              <div className="flex justify-between text-xs font-semibold text-gray-800">
+                <span>Medicines Total:</span>
+                <span>LKR {totalMedicines.toFixed(2)}</span>
               </div>
+            )}
+            {receiptData.discount !== undefined && receiptData.discount > 0 && (
+              <div className="flex justify-between font-medium">
+                <span>Discount:</span>
+                <span>- LKR {receiptData.discount.toFixed(2)}</span>
+              </div>
+            )}
+            <div className="flex justify-between font-black text-sm pt-1 border-t border-dashed border-black">
+              <span>NET TOTAL:</span>
+              <span>LKR {(receiptData.total ?? 0).toFixed(2)}</span>
             </div>
 
-            {/* Barcode & Footer Greeting */}
-            <div className="text-center pt-1 border-t border-dotted border-black/60 flex flex-col items-center">
-              {masterBarcode && (
-                <div className="w-full flex justify-center mb-0.5 overflow-hidden">
-                  <Barcode
-                    value={masterBarcode}
-                    width={1.0}
-                    height={22}
-                    fontSize={8}
-                    margin={0}
-                    displayValue={true}
-                  />
-                </div>
-              )}
-              <p className="text-[9px] font-bold tracking-tight uppercase">
-                Thank you! Wishing you good health.
-              </p>
-            </div>
+            {receiptData.receivedAmount !== undefined && receiptData.total > 0 && (
+              <div className="flex justify-between pt-1 border-t border-dotted border-black">
+                <span>Tendered:</span>
+                <span>LKR {receiptData.receivedAmount.toFixed(2)}</span>
+              </div>
+            )}
+
+            {receiptData.change !== undefined && receiptData.total > 0 && (
+              <div className="flex justify-between font-bold">
+                <span>Change:</span>
+                <span>LKR {receiptData.change.toFixed(2)}</span>
+              </div>
+            )}
+          </div>
+
+          {/* Barcode & Footer Greeting */}
+          <div className="text-center pt-2 border-t border-dashed border-black flex flex-col items-center">
+            {masterBarcode && (
+              <div className="w-full flex justify-center mb-1 overflow-hidden">
+                <Barcode
+                  value={masterBarcode}
+                  width={1.1}
+                  height={32}
+                  fontSize={9}
+                  margin={0}
+                  displayValue={true}
+                />
+              </div>
+            )}
+            <p className="text-[11px] font-bold tracking-tight uppercase">
+              Thank you! Wishing you good health.
+            </p>
           </div>
         </div>
       </div>
@@ -327,3 +319,4 @@ export const DotMatrixBillReceipt = React.forwardRef<HTMLDivElement, DotMatrixBi
 );
 
 DotMatrixBillReceipt.displayName = "DotMatrixBillReceipt";
+export const ThermalBillReceipt = DotMatrixBillReceipt;

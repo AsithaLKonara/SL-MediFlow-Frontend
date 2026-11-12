@@ -1,17 +1,20 @@
 import { test, expect } from '@playwright/test';
 
-test.describe('140mm × 140mm Dot Matrix Bill Receipt Specification', () => {
-  test('Bill receipt must strictly fit within 140mm × 140mm boundaries and display all financial details', async ({ page }) => {
+test.describe('80mm Thermal Bill Receipt Specification', () => {
+  test('Bill receipt must strictly format to 80mm thermal roll, include logo, hide medicine prices, and display financial details', async ({ page }) => {
     // Navigate to the bill preview page
     await page.goto('http://localhost:3000/bill-preview', { waitUntil: 'domcontentloaded' });
 
     const receipt = page.locator('#dot-matrix-bill-receipt');
     await expect(receipt).toBeVisible();
 
-    // 1. Hospital Header Assertions
+    // 1. Hospital Header & Logo Assertions
+    const logo = receipt.locator('img[alt="AMAZ Hospital Logo"]');
+    await expect(logo).toBeVisible();
     await expect(receipt.locator('h1')).toHaveText(/AMAZ HOSPITAL/i);
     await expect(receipt).toContainText('OFFICIAL BILL RECEIPT');
     await expect(receipt).toContainText('0472239090');
+    await expect(receipt).toContainText('amazhospital.lk');
 
     // 2. Metadata Assertions
     await expect(receipt).toContainText('INV-98234');
@@ -58,7 +61,7 @@ test.describe('140mm × 140mm Dot Matrix Bill Receipt Specification', () => {
     await expect(receipt).toContainText('Medicines Total:');
     await expect(receipt).toContainText('800.00'); // 200 + 600 = 800 total medicines
 
-    // 5. Financial Calculations Assertions (bottom totals — unchanged)
+    // 5. Financial Calculations Assertions (bottom totals)
     await expect(receipt).toContainText('4100.00'); // Subtotal
     await expect(receipt).toContainText('100.00');  // Discount
     await expect(receipt).toContainText('4000.00'); // Net Total
@@ -69,33 +72,28 @@ test.describe('140mm × 140mm Dot Matrix Bill Receipt Specification', () => {
     await expect(receipt).toContainText('AMAZ-20261107-0012');
     await expect(receipt).toContainText('Thank you! Wishing you good health.');
 
-    // 7. Strict Physical Geometry & Height Overflow Checks:
-    // 140mm is 529.13px at 96 DPI.
-    // The printable container is 132mm x 132mm = 498.9px.
-    // Bounding height must be <= 515px, ensuring zero spillover onto sheet 2.
+    // 7. Strict Physical Geometry Checks for 80mm Thermal Paper:
+    // 80mm roll width is ~290px at standard browser scaling.
+    // Container width must strictly fit within 310px without horizontal overflow.
     const box = await receipt.boundingBox();
     expect(box).not.toBeNull();
-    expect(box!.width).toBeLessThanOrEqual(515);
-    expect(box!.height).toBeLessThanOrEqual(515);
-
-    // Assert that the container content does not scroll (scrollHeight <= clientHeight)
-    const hasVerticalOverflow = await receipt.evaluate((el) => el.scrollHeight > el.clientHeight);
-    expect(hasVerticalOverflow).toBe(false);
+    expect(box!.width).toBeLessThanOrEqual(310);
+    expect(box!.width).toBeGreaterThanOrEqual(270);
 
     // 8. Emulate print media
     await page.emulateMedia({ media: 'print' });
     await expect(receipt).toBeVisible();
 
-    // Generate PDF at exact 140mm x 140mm page size to ensure print engine compatibility
+    // Generate PDF at 80mm roll width to ensure print engine compatibility
     const pdfBuffer = await page.pdf({
-      width: '140mm',
-      height: '140mm',
+      width: '80mm',
+      height: '240mm',
       printBackground: true,
       margin: {
-        top: '4mm',
-        right: '4mm',
-        bottom: '4mm',
-        left: '4mm'
+        top: '2mm',
+        right: '2mm',
+        bottom: '2mm',
+        left: '2mm'
       }
     });
 

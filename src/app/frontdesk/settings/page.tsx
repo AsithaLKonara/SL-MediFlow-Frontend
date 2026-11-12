@@ -559,17 +559,17 @@ export default function SettingsPage() {
 
                   <div className="space-y-2 p-3.5 border rounded-lg bg-card">
                     <Label htmlFor="billPrinterName" className="font-bold flex items-center justify-between">
-                      <span>Bill Printer (140x140mm Dot Matrix)</span>
+                      <span>Bill Printer (80mm Thermal)</span>
                       <span className="text-[10px] font-normal text-muted-foreground">Invoices</span>
                     </Label>
                     <Input 
                       id="billPrinterName" 
                       value={billPrinterName} 
                       onChange={e => setBillPrinterName(e.target.value)} 
-                      placeholder="e.g. EPSON LX-310, EPSON LQ-310" 
+                      placeholder="e.g. EPSON TM-T82, Xprinter XP-N160I" 
                     />
                     <p className="text-[11px] text-muted-foreground">
-                      Target impact printer for official 140x140mm continuous tractor/cut-sheet receipts.
+                      Target 80mm thermal roll printer for official bill receipts with logo.
                     </p>
                   </div>
                 </div>
@@ -591,7 +591,7 @@ export default function SettingsPage() {
                     </div>
                     <div className="flex items-center justify-between p-3 border rounded-lg bg-background">
                       <div className="space-y-0.5">
-                        <Label htmlFor="switch-auto-bill" className="text-xs font-medium cursor-pointer">Auto-print Bill (140x140mm)</Label>
+                        <Label htmlFor="switch-auto-bill" className="text-xs font-medium cursor-pointer">Auto-print Bill (80mm)</Label>
                         <p className="text-[10px] text-muted-foreground">Automatically print official bill on payment completion</p>
                       </div>
                       <Switch 

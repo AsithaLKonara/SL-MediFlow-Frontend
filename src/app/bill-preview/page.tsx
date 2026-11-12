@@ -32,21 +32,21 @@ const sampleReceiptData: DotMatrixReceiptData = {
   change: 1000
 };
 
-export default function DotMatrixBillPreviewPage() {
+export default function BillPreviewPage() {
   const receiptRef = useRef<HTMLDivElement>(null);
   const [data] = useState<DotMatrixReceiptData>(sampleReceiptData);
 
   const handlePrint = useReactToPrint({
     contentRef: receiptRef,
-    documentTitle: "Bill_Receipt_140x140",
+    documentTitle: "Bill_Receipt_80mm",
   });
 
   return (
     <div className="min-h-screen bg-slate-100 p-8 flex flex-col items-center">
       <div className="w-full max-w-2xl bg-white p-6 rounded-lg shadow-sm mb-6 flex justify-between items-center">
         <div>
-          <h1 className="text-xl font-bold">140mm × 140mm Dot Matrix Bill Preview</h1>
-          <p className="text-sm text-gray-500">Live preview of the dot matrix tractor/cut-sheet bill receipt</p>
+          <h1 className="text-xl font-bold">80mm Thermal Bill Preview</h1>
+          <p className="text-sm text-gray-500">Live preview of the 80mm thermal bill receipt with hospital logo</p>
         </div>
         <Button onClick={() => handlePrint()} className="gap-2">
           <Printer className="w-4 h-4" />
@@ -58,14 +58,12 @@ export default function DotMatrixBillPreviewPage() {
       <div
         id="preview-sheet"
         className="bg-white border-2 border-dashed border-gray-400 shadow-md p-2 flex flex-col items-center"
-        style={{ width: "140mm", minHeight: "140mm" }}
+        style={{ width: "84mm" }}
       >
-        <p className="text-[10px] text-gray-400 mb-1">--- 140mm × 140mm Sheet Boundary ---</p>
-        <div className="w-[132mm] h-[132mm] bg-white border border-gray-300">
+        <p className="text-[10px] text-gray-400 mb-1">--- 80mm Thermal Roll Boundary ---</p>
+        <div id="bill-thermal-preview-container" className="bg-white border border-gray-200">
           {/* We render DotMatrixBillReceipt here with printable ref */}
-          <div className="h-full">
-            <DotMatrixBillReceipt ref={receiptRef} receiptData={data} cashierName={data.cashierName} forceVisible={true} />
-          </div>
+          <DotMatrixBillReceipt ref={receiptRef} receiptData={data} cashierName={data.cashierName} forceVisible={true} />
         </div>
       </div>
     </div>

@@ -33,7 +33,7 @@ export function POSHistoryModal() {
 
   const performPrintBill = useReactToPrint({
     contentRef: billPrintRef,
-    documentTitle: "Bill_Receipt_140x140",
+    documentTitle: "Bill_Receipt_80mm",
   });
 
   const fetchHistory = async () => {
