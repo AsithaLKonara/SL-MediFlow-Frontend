@@ -7,12 +7,27 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
-import { ArrowLeft, Printer, FlaskConical, Plus, Trash2, Save, Globe, UploadCloud } from "lucide-react";
+import { ArrowLeft, Printer, FlaskConical, Plus, Trash2, Save, Globe, UploadCloud, FileSpreadsheet, Download, CheckCircle2 } from "lucide-react";
 import Link from "next/link";
 import { useReactToPrint } from 'react-to-print';
 import { LabReportTemplate, LabReportData } from "@/components/print/LabReportTemplate";
 import { TestNameInput, saveToTestMemory } from "@/components/lab/TestNameInput";
 import { useAuth } from "@/components/providers/AuthProvider";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Checkbox } from "@/components/ui/checkbox";
+import {
+  parseLabExcel,
+  applyParsedExcelToResults,
+  exportLabResultsExcel,
+  ParsedExcelReport,
+} from "@/lib/labExcelParser";
 
 // ---------- Types ----------
 
@@ -100,6 +115,11 @@ export default function LabResultsPage({
   const [outsourcedPdfUrl, setOutsourcedPdfUrl] = useState<string | null>(null);
   const [uploadingPdf, setUploadingPdf] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const excelInputRef = useRef<HTMLInputElement>(null);
+  const [parsedExcelData, setParsedExcelData] = useState<ParsedExcelReport | null>(null);
+  const [isExcelPreviewOpen, setIsExcelPreviewOpen] = useState(false);
+  const [importingExcel, setImportingExcel] = useState(false);
+  const [applyMetadata, setApplyMetadata] = useState(true);
   const [reportMeta, setReportMeta] = useState({
     referenceNo: "",
     sampleDateTime: "",
@@ -347,6 +367,85 @@ export default function LabResultsPage({
     }
   };
 
+  const handleExcelUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    // Reset input so user can re-upload if needed
+    e.target.value = "";
+
+    setImportingExcel(true);
+    try {
+      const buffer = await file.arrayBuffer();
+      const parsed = parseLabExcel(buffer, file.name, results);
+
+      if (!parsed.tests || parsed.tests.length === 0) {
+        toast.error("No valid test results found in the Excel file. Please ensure column headers like 'Test Name' and 'Result' exist.");
+        return;
+      }
+
+      setParsedExcelData(parsed);
+      const hasMeta = Object.values(parsed.metadata || {}).some(v => Boolean(v && v.trim()));
+      setApplyMetadata(hasMeta);
+      setIsExcelPreviewOpen(true);
+    } catch (err: any) {
+      console.error("Excel parse error:", err);
+      toast.error(err?.message || "Failed to read Excel file. Please check file format.");
+    } finally {
+      setImportingExcel(false);
+    }
+  };
+
+  const handleApplyExcelData = () => {
+    if (!parsedExcelData) return;
+
+    // 1. Update results table
+    const updated = applyParsedExcelToResults(parsedExcelData.tests, results);
+    setResults(updated);
+
+    // 2. Optionally update metadata
+    if (applyMetadata && parsedExcelData.metadata) {
+      const meta = parsedExcelData.metadata;
+      setReportMeta(prev => ({
+        ...prev,
+        ...(meta.patientName ? { patientName: meta.patientName } : {}),
+        ...(meta.referenceNo ? { referenceNo: meta.referenceNo } : {}),
+        ...(meta.patientIds ? { patientIds: meta.patientIds } : {}),
+        ...(meta.patientPhone ? { patientPhone: meta.patientPhone } : {}),
+        ...(meta.ageGender ? { ageGender: meta.ageGender } : {}),
+        ...(meta.sampleDateTime ? { sampleDateTime: meta.sampleDateTime } : {}),
+        ...(meta.reportDateTime ? { reportDateTime: meta.reportDateTime } : {}),
+        ...(meta.referredBy ? { referredBy: meta.referredBy } : {}),
+        ...(meta.testProfile ? { testProfile: meta.testProfile } : {}),
+        ...(meta.mltName ? { mltName: meta.mltName } : {}),
+      }));
+    }
+
+    const matched = parsedExcelData.matchedCount;
+    const added = parsedExcelData.newCount;
+    const total = parsedExcelData.tests.length;
+
+    toast.success(`Successfully imported ${total} tests from Excel (${matched} updated, ${added} added).`);
+
+    const abnormalCount = parsedExcelData.tests.filter(t => t.flag === "H" || t.flag === "L").length;
+    if (abnormalCount > 0) {
+      toast.warning(`${abnormalCount} test(s) have abnormal (High/Low) values.`);
+    }
+
+    setIsExcelPreviewOpen(false);
+    setParsedExcelData(null);
+  };
+
+  const handleDownloadTemplate = () => {
+    try {
+      exportLabResultsExcel(reportMeta, results);
+      toast.success("Excel template downloaded.");
+    } catch (err) {
+      console.error("Template download error:", err);
+      toast.error("Failed to generate Excel template.");
+    }
+  };
+
   // ---------- PDF Data ----------
 
   if (loading || !request) return (
@@ -398,6 +497,39 @@ export default function LabResultsPage({
         {/* Print */}
         <Button variant="outline" size="sm" onClick={() => handlePrint(undefined)} className="gap-1.5">
           <Printer className="w-4 h-4" /> Print
+        </Button>
+
+        {/* Upload Excel (.xlsx, .xls, .csv) */}
+        <input 
+          type="file" 
+          accept=".xlsx, .xls, .csv, application/vnd.openxmlformats-officedocument.spreadsheetml.sheet, application/vnd.ms-excel, text/csv" 
+          className="hidden" 
+          ref={excelInputRef}
+          onChange={handleExcelUpload}
+        />
+        <Button 
+          variant="outline" 
+          size="sm" 
+          onClick={() => excelInputRef.current?.click()} 
+          isLoading={importingExcel} 
+          disabled={published} 
+          className="gap-1.5 border-emerald-600/30 text-emerald-700 hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-950/30"
+          title="Upload Excel (.xlsx, .xls, .csv) to auto-fill test results"
+        >
+          <FileSpreadsheet className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+          Upload Excel
+        </Button>
+
+        {/* Download Template */}
+        <Button 
+          variant="ghost" 
+          size="sm" 
+          onClick={handleDownloadTemplate} 
+          className="gap-1.5 text-muted-foreground hover:text-foreground"
+          title="Download Excel template pre-filled with current tests and metadata"
+        >
+          <Download className="w-3.5 h-3.5" />
+          Template
         </Button>
 
         {/* Upload Outsourced PDF */}
@@ -470,11 +602,24 @@ export default function LabResultsPage({
 
           {/* Biomarker Results */}
           <Card className="border-amber-500/20">
-            <CardHeader className="bg-amber-50/60 dark:bg-amber-900/10 pb-3 pt-4 px-4">
-              <CardTitle className="text-sm text-amber-900 dark:text-amber-500 flex items-center gap-2">
-                <FlaskConical className="w-4 h-4" /> Biomarker Results
-              </CardTitle>
-              <CardDescription className="text-xs">Type to autocomplete from saved tests. All fields are editable.</CardDescription>
+            <CardHeader className="bg-amber-50/60 dark:bg-amber-900/10 pb-3 pt-4 px-4 flex flex-row items-center justify-between">
+              <div>
+                <CardTitle className="text-sm text-amber-900 dark:text-amber-500 flex items-center gap-2">
+                  <FlaskConical className="w-4 h-4" /> Biomarker Results
+                </CardTitle>
+                <CardDescription className="text-xs">Type to autocomplete from saved tests, or upload Excel to auto-fill.</CardDescription>
+              </div>
+              <Button 
+                variant="outline" 
+                size="sm" 
+                onClick={() => excelInputRef.current?.click()} 
+                disabled={published}
+                className="gap-1.5 text-xs h-7 border-emerald-500/40 text-emerald-700 hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-950/20"
+                title="Import results directly from Excel"
+              >
+                <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                Import Excel
+              </Button>
             </CardHeader>
             <CardContent className="pt-4 space-y-6">
 
@@ -596,6 +741,174 @@ export default function LabResultsPage({
         </div>
 
       </div>
+
+      {/* ===== Excel Import Preview Modal ===== */}
+      <Dialog open={isExcelPreviewOpen} onOpenChange={setIsExcelPreviewOpen}>
+        <DialogContent className="max-w-3xl max-h-[85vh] flex flex-col p-6">
+          <DialogHeader>
+            <DialogTitle className="text-lg flex items-center gap-2">
+              <FileSpreadsheet className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
+              Import Lab Results from Excel
+            </DialogTitle>
+            <DialogDescription>
+              Review the detected test results before applying them to this report. Matching tests will be updated and any new tests will be appended.
+            </DialogDescription>
+          </DialogHeader>
+
+          {parsedExcelData && (
+            <div className="space-y-4 overflow-y-auto pr-1 flex-1 py-2">
+              {/* Summary Stats */}
+              <div className="flex flex-wrap items-center justify-between gap-2 p-3 bg-muted/50 rounded-lg border text-xs">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="font-semibold text-foreground">File:</span>
+                  <span className="font-mono text-muted-foreground truncate max-w-[200px]" title={parsedExcelData.fileName}>
+                    {parsedExcelData.fileName}
+                  </span>
+                  <span className="text-muted-foreground">({parsedExcelData.sheetName})</span>
+                </div>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <Badge variant="outline" className="bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/30 dark:text-emerald-400">
+                    {parsedExcelData.matchedCount} Matched
+                  </Badge>
+                  <Badge variant="outline" className="bg-blue-50 text-blue-700 border-blue-300 dark:bg-blue-950/30 dark:text-blue-400">
+                    {parsedExcelData.newCount} New
+                  </Badge>
+                  <Badge variant="secondary">
+                    {parsedExcelData.tests.length} Total Tests
+                  </Badge>
+                </div>
+              </div>
+
+              {/* Detected Metadata Section */}
+              {Object.keys(parsedExcelData.metadata || {}).length > 0 && (
+                <div className="p-3 bg-blue-50/60 dark:bg-blue-900/10 rounded-lg border border-blue-200 dark:border-blue-900/30 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <label className="flex items-center gap-2 text-xs font-semibold text-blue-900 dark:text-blue-300 cursor-pointer">
+                      <Checkbox
+                        checked={applyMetadata}
+                        onCheckedChange={(checked) => setApplyMetadata(Boolean(checked))}
+                      />
+                      Import Patient & Report Metadata from Excel
+                    </label>
+                    <span className="text-[10px] text-muted-foreground">Found in Excel</span>
+                  </div>
+
+                  {applyMetadata && (
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 pt-1 text-xs text-muted-foreground">
+                      {parsedExcelData.metadata.patientName && (
+                        <div><span className="font-medium text-foreground">Patient:</span> {parsedExcelData.metadata.patientName}</div>
+                      )}
+                      {parsedExcelData.metadata.referenceNo && (
+                        <div><span className="font-medium text-foreground">Ref No:</span> {parsedExcelData.metadata.referenceNo}</div>
+                      )}
+                      {parsedExcelData.metadata.patientIds && (
+                        <div><span className="font-medium text-foreground">MRN/ID:</span> {parsedExcelData.metadata.patientIds}</div>
+                      )}
+                      {parsedExcelData.metadata.ageGender && (
+                        <div><span className="font-medium text-foreground">Age/Sex:</span> {parsedExcelData.metadata.ageGender}</div>
+                      )}
+                      {parsedExcelData.metadata.sampleDateTime && (
+                        <div><span className="font-medium text-foreground">Date:</span> {parsedExcelData.metadata.sampleDateTime}</div>
+                      )}
+                      {parsedExcelData.metadata.referredBy && (
+                        <div><span className="font-medium text-foreground">Doctor:</span> {parsedExcelData.metadata.referredBy}</div>
+                      )}
+                      {parsedExcelData.metadata.testProfile && (
+                        <div><span className="font-medium text-foreground">Profile:</span> {parsedExcelData.metadata.testProfile}</div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Tests Preview Table */}
+              <div className="border rounded-lg overflow-hidden">
+                <div className="max-h-72 overflow-y-auto">
+                  <table className="w-full text-xs">
+                    <thead className="bg-muted/70 sticky top-0 border-b text-muted-foreground text-[11px] uppercase z-10">
+                      <tr>
+                        <th className="py-2 px-3 text-left">Status</th>
+                        <th className="py-2 px-3 text-left">Test Name</th>
+                        <th className="py-2 px-3 text-left">Result</th>
+                        <th className="py-2 px-3 text-left">Unit</th>
+                        <th className="py-2 px-3 text-left">Reference Range</th>
+                        <th className="py-2 px-3 text-center">Flag</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border">
+                      {parsedExcelData.tests.map((t, idx) => {
+                        const isAbnormal = t.flag === "H" || t.flag === "L";
+                        return (
+                          <tr key={idx} className={isAbnormal ? "bg-red-50/50 dark:bg-red-950/20" : ""}>
+                            <td className="py-2 px-3">
+                              {t.isNew ? (
+                                <Badge variant="outline" className="text-[10px] bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/30 dark:text-blue-300">
+                                  + New
+                                </Badge>
+                              ) : (
+                                <Badge variant="outline" className="text-[10px] bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/30 dark:text-emerald-300">
+                                  Update
+                                </Badge>
+                              )}
+                            </td>
+                            <td className="py-2 px-3 font-medium text-foreground">
+                              {t.name}
+                            </td>
+                            <td className={`py-2 px-3 font-mono ${isAbnormal ? "font-bold text-red-600 dark:text-red-400" : ""}`}>
+                              {t.result || "-"}
+                            </td>
+                            <td className="py-2 px-3 text-muted-foreground">
+                              {t.unit || "-"}
+                            </td>
+                            <td className="py-2 px-3 text-muted-foreground font-mono">
+                              {t.referenceRange || "-"}
+                            </td>
+                            <td className="py-2 px-3 text-center">
+                              {t.flag === "H" && (
+                                <Badge className="text-[10px] bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300">
+                                  HIGH
+                                </Badge>
+                              )}
+                              {t.flag === "L" && (
+                                <Badge className="text-[10px] bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">
+                                  LOW
+                                </Badge>
+                              )}
+                              {(!t.flag || t.flag === "N") && (
+                                <span className="text-muted-foreground text-[11px]">Normal</span>
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          )}
+
+          <DialogFooter className="mt-4 pt-3 border-t flex flex-row items-center justify-between sm:justify-between w-full">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setIsExcelPreviewOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              onClick={handleApplyExcelData}
+              className="gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white"
+            >
+              <CheckCircle2 className="w-4 h-4" />
+              Apply {parsedExcelData?.tests.length || 0} Results to Report
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
