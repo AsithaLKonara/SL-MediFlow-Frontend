@@ -205,10 +205,10 @@ export const DotMatrixBillReceipt = React.forwardRef<HTMLDivElement, DotMatrixBi
               <table className="w-full text-[10px] border-collapse">
                 <thead>
                   <tr className="border-b border-black font-bold text-left">
-                    <th className="py-0.5 w-[50%]">Item Description</th>
-                    <th className="py-0.5 text-center w-[12%]">Qty</th>
-                    <th className="py-0.5 text-right w-[18%]">Price</th>
-                    <th className="py-0.5 text-right w-[20%]">Total</th>
+                    <th className="py-0.5 w-[55%]">Item Description</th>
+                    <th className="py-0.5 text-center w-[10%]">Qty</th>
+                    <th className="py-0.5 text-right w-[17%]">Price</th>
+                    <th className="py-0.5 text-right w-[18%]">Total</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -217,6 +217,7 @@ export const DotMatrixBillReceipt = React.forwardRef<HTMLDivElement, DotMatrixBi
                     const qty = item.qty ?? item.quantity ?? 1;
                     const price = item.price ?? item.unitPrice ?? 0;
                     const lineTotal = item.total ?? price * qty;
+                    const isPharmacy = isMedicineItem(item);
 
                     return (
                       <tr
@@ -225,8 +226,13 @@ export const DotMatrixBillReceipt = React.forwardRef<HTMLDivElement, DotMatrixBi
                       >
                         <td className="py-0.5 pr-1 truncate max-w-[160px]">{desc}</td>
                         <td className="py-0.5 text-center font-semibold">{qty}</td>
-                        <td className="py-0.5 text-right">{price.toFixed(2)}</td>
-                        <td className="py-0.5 text-right font-semibold">{lineTotal.toFixed(2)}</td>
+                        {/* Medicine prices are hidden — only service/consultation fees show unit price */}
+                        <td className="py-0.5 text-right text-gray-400">
+                          {isPharmacy ? "—" : price.toFixed(2)}
+                        </td>
+                        <td className="py-0.5 text-right font-semibold text-gray-400">
+                          {isPharmacy ? "—" : lineTotal.toFixed(2)}
+                        </td>
                       </tr>
                     );
                   })}
@@ -235,6 +241,14 @@ export const DotMatrixBillReceipt = React.forwardRef<HTMLDivElement, DotMatrixBi
                     <tr className="border-b border-dotted border-black/30 italic text-[9px]">
                       <td colSpan={4} className="py-0.5 text-center">
                         + {(receiptData.items || []).length - 6} additional item(s) (see system record)
+                      </td>
+                    </tr>
+                  )}
+                  {/* Disclaimer row when medicines are present */}
+                  {hasMedicines && (
+                    <tr>
+                      <td colSpan={4} className="pt-0.5 pb-0 italic text-[8px] text-gray-500">
+                        * Medicine prices shown as summary total below.
                       </td>
                     </tr>
                   )}

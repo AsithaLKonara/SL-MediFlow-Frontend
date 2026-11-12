@@ -35,16 +35,26 @@ export const BillPrintTemplate = React.forwardRef<HTMLDivElement, PrintProps>(
     return (
       <div className="hidden">
         {/* The printable area that react-to-print targets */}
-        <div ref={ref} className="w-[290px] mx-auto box-border bg-white text-black px-3.5 pt-1.5 pb-8 font-mono text-sm print:w-[290px] print:px-3.5 print:pt-1 print:pb-12 leading-tight">
+        <div ref={ref} className="w-[290px] mx-auto box-border bg-white text-black px-3.5 pt-1.5 pb-8 font-mono text-sm print:w-[290px] print:px-3.5 print:pt-1 print:pb-16 leading-tight">
           <style dangerouslySetInnerHTML={{ __html: `
             @media print {
               @page {
-                size: auto;
-                margin: 1.5mm 2mm 6mm 2mm;
+                size: 80mm auto;
+                margin: 0mm 2mm 5mm 2mm;
               }
-              body {
-                -webkit-print-color-adjust: exact;
-                print-color-adjust: exact;
+              html, body {
+                width: 80mm !important;
+                min-width: 80mm !important;
+                max-width: 80mm !important;
+                height: auto !important;
+                min-height: auto !important;
+                max-height: none !important;
+                overflow: visible !important;
+                margin: 0 !important;
+                padding: 0 !important;
+                background: #ffffff !important;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
               }
             }
           `}} />

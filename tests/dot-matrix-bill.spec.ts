@@ -21,27 +21,58 @@ test.describe('140mm × 140mm Dot Matrix Bill Receipt Specification', () => {
     await expect(receipt).toContainText('Dr. V.K.P.A. Mahesh Lakshman');
     await expect(receipt).toContainText('CASH');
 
-    // 3. Line Items Table Assertions
+    // 3. Line Items — item names still visible
     await expect(receipt).toContainText('Doctor Consultation Fee');
     await expect(receipt).toContainText('Full Blood Count (FBC)');
     await expect(receipt).toContainText('Paracetamol 500mg');
     await expect(receipt).toContainText('Amoxicillin 500mg');
 
-    // 4. Financial Calculations Assertions
+    // 4. MEDICINE PRICE HIDING ASSERTIONS ─────────────────────────────────
+    // Medicine rows must show "—" in price/total cells, NOT the raw numeric values.
+    // Paracetamol: price=10, total=200 → must NOT appear as individual line values.
+    // Amoxicillin: price=40, total=600 → must NOT appear as individual line values.
+    const tableRows = receipt.locator('table tbody tr');
+
+    // Find the Paracetamol row and assert its price/total cells show "—"
+    const paracetamolRow = tableRows.filter({ hasText: 'Paracetamol 500mg' });
+    const paracetamolCells = paracetamolRow.locator('td');
+    await expect(paracetamolCells.nth(2)).toHaveText('—'); // Price cell → "—"
+    await expect(paracetamolCells.nth(3)).toHaveText('—'); // Total cell → "—"
+
+    // Find the Amoxicillin row and assert its price/total cells show "—"
+    const amoxRow = tableRows.filter({ hasText: 'Amoxicillin 500mg' });
+    const amoxCells = amoxRow.locator('td');
+    await expect(amoxCells.nth(2)).toHaveText('—'); // Price cell → "—"
+    await expect(amoxCells.nth(3)).toHaveText('—'); // Total cell → "—"
+
+    // Service rows (non-medicine) must still show real prices
+    const consultRow = tableRows.filter({ hasText: 'Doctor Consultation Fee' });
+    const consultCells = consultRow.locator('td');
+    await expect(consultCells.nth(2)).toHaveText('1500.00'); // Price visible for service
+    await expect(consultCells.nth(3)).toHaveText('1500.00'); // Total visible for service
+
+    // Disclaimer must be present when medicines exist
+    await expect(receipt).toContainText('Medicine prices shown as summary total below');
+
+    // Medicines total aggregation must still appear in the bottom summary
+    await expect(receipt).toContainText('Medicines Total:');
+    await expect(receipt).toContainText('800.00'); // 200 + 600 = 800 total medicines
+
+    // 5. Financial Calculations Assertions (bottom totals — unchanged)
     await expect(receipt).toContainText('4100.00'); // Subtotal
     await expect(receipt).toContainText('100.00');  // Discount
     await expect(receipt).toContainText('4000.00'); // Net Total
     await expect(receipt).toContainText('5000.00'); // Tendered
     await expect(receipt).toContainText('1000.00'); // Change
 
-    // 5. Barcode & Footer
+    // 6. Barcode & Footer
     await expect(receipt).toContainText('AMAZ-20261107-0012');
     await expect(receipt).toContainText('Thank you! Wishing you good health.');
 
-    // 6. Strict Physical Geometry & Height Overflow Checks:
+    // 7. Strict Physical Geometry & Height Overflow Checks:
     // 140mm is 529.13px at 96 DPI.
     // The printable container is 132mm x 132mm = 498.9px.
-    // Bounding height must be <= 510px, ensuring zero spillover onto sheet 2.
+    // Bounding height must be <= 515px, ensuring zero spillover onto sheet 2.
     const box = await receipt.boundingBox();
     expect(box).not.toBeNull();
     expect(box!.width).toBeLessThanOrEqual(515);
@@ -51,7 +82,7 @@ test.describe('140mm × 140mm Dot Matrix Bill Receipt Specification', () => {
     const hasVerticalOverflow = await receipt.evaluate((el) => el.scrollHeight > el.clientHeight);
     expect(hasVerticalOverflow).toBe(false);
 
-    // 7. Emulate print media
+    // 8. Emulate print media
     await page.emulateMedia({ media: 'print' });
     await expect(receipt).toBeVisible();
 

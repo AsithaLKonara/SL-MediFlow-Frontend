@@ -16,6 +16,7 @@ import { useRef } from "react";
 import { useReactToPrint } from "react-to-print";
 import { TokenThermalReceipt } from "../../../components/printing/TokenThermalReceipt";
 import { DotMatrixBillReceipt } from "../../../components/printing/DotMatrixBillReceipt";
+import { MergedReceiptTemplate } from "../../../components/printing/MergedReceiptTemplate";
 import { CheckCircle2, Printer } from "lucide-react";
 import { useAuth } from "@/components/providers/AuthProvider";
 import { POSHistoryModal } from "./POSHistoryModal";
@@ -64,6 +65,7 @@ export function POSPane() {
   const [receivedAmountInput, setReceivedAmountInput] = useState<string>("");
   const tokenPrintRef = useRef<HTMLDivElement>(null);
   const billPrintRef = useRef<HTMLDivElement>(null);
+  const bothPrintRef = useRef<HTMLDivElement>(null);
 
   const handlePrintToken = useReactToPrint({
     contentRef: tokenPrintRef,
@@ -78,12 +80,13 @@ export function POSPane() {
     documentTitle: "Bill_Receipt_140x140",
   });
 
-  const handlePrintBoth = () => {
-    handlePrintToken();
-    setTimeout(() => {
-      handlePrintBill();
-    }, 600);
-  };
+  const handlePrintBoth = useReactToPrint({
+    contentRef: bothPrintRef,
+    documentTitle: "Token_And_Bill_80mm",
+    onAfterPrint: () => {
+      triggerPrinterAutoCut().catch(e => console.warn("Auto cut error:", e));
+    }
+  });
 
   useEffect(() => {
     if (!token) return;
@@ -1729,7 +1732,7 @@ export function POSPane() {
         </div>
       )}
 
-      {/* Hidden print templates for 80mm Thermal and 140x140mm Dot Matrix */}
+      {/* Hidden print templates for 80mm Thermal, 140x140mm Dot Matrix, and Combined 80mm Both */}
       <TokenThermalReceipt
         ref={tokenPrintRef}
         tokens={tokenReceiptData}
@@ -1737,6 +1740,12 @@ export function POSPane() {
       />
       <DotMatrixBillReceipt
         ref={billPrintRef}
+        receiptData={receiptData}
+        cashierName={user?.fullName || "Unknown"}
+      />
+      <MergedReceiptTemplate
+        ref={bothPrintRef}
+        tokens={tokenReceiptData}
         receiptData={receiptData}
         cashierName={user?.fullName || "Unknown"}
       />
