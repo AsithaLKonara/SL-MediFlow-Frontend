@@ -69,8 +69,12 @@ const CLINICAL_ALIASES: Record<string, string[]> = {
   monocytes: ["mono", "monocyte"],
   eos: ["eosinophils", "eosinophil"],
   eosinophils: ["eos", "eosinophil"],
-  baso: ["basophils", "basophil"],
-  basophils: ["baso", "basophil"],
+  baso: ["basophils", "basophil", "besophils", "besophil"],
+  basophils: ["baso", "basophil", "besophils", "besophil"],
+  besophils: ["basophils", "basophil", "baso"],
+  besophil: ["basophils", "basophil", "baso"],
+  hctpcv: ["hematocrit", "packedcellvolume", "pcv", "hct"],
+  pcvhct: ["hematocrit", "packedcellvolume", "pcv", "hct"],
   esr: ["erythrocytesedimentationrate"],
   fbs: ["fastingbloodsugar", "fastingbloodglucose", "glucosefasting", "fbsugar"],
   rbs: ["randombloodsugar", "randombloodglucose", "glucoserandom", "rbsugar"],
@@ -95,6 +99,19 @@ const CLINICAL_ALIASES: Record<string, string[]> = {
   ft4: ["freet4", "freethyroxine"],
 };
 
+export function formatResultValue(val: any): string {
+  if (val === undefined || val === null) return "";
+  const s = String(val).trim();
+  if (!s) return "";
+  const num = parseFloat(s);
+  if (isNaN(num)) return s;
+  // If it has excessive floating point decimals, round to 2 places
+  if (/\.\d{3,}/.test(s)) {
+    return String(parseFloat(num.toFixed(2)));
+  }
+  return s;
+}
+
 export function normalizeKey(str: string): string {
   return String(str || "")
     .toLowerCase()
@@ -118,6 +135,18 @@ export function calculateFlag(result: string, referenceRange: string): "H" | "L"
   if (!numMatch) return "N";
 
   const val = parseFloat(numMatch[0]);
+
+  // Handle Mean +- SD notation: "14.0+3.0" or "14.0 ± 3.0"
+  const meanMatch = String(referenceRange).match(/^([\d.]+)\s*[\+±]\s*([\d.]+)$/);
+  if (meanMatch) {
+    const mean = parseFloat(meanMatch[1]);
+    const sd = parseFloat(meanMatch[2]);
+    const low = Math.max(0, mean - sd);
+    const high = mean + sd;
+    if (val < low) return "L";
+    if (val > high) return "H";
+    return "N";
+  }
 
   // Handle Range: "4.0 - 11.0" or "4.0 to 11.0"
   const refMatch = String(referenceRange).match(/([\d.]+)\s*(?:[-–—]|to)\s*([\d.]+)/i);
@@ -166,6 +195,8 @@ function matchColumnType(text: string): "name" | "result" | "unit" | "referenceR
     cleaned.includes("biomarker") ||
     cleaned.includes("analyte") ||
     cleaned.includes("investigation") ||
+    cleaned.includes("description") ||
+    cleaned === "desc" ||
     cleaned === "name" ||
     cleaned === "item" ||
     cleaned === "component"
@@ -296,68 +327,109 @@ export function parseLabExcel(
 
   // 2. Extract Metadata from rows preceding the table header
   const metadata: ParsedExcelReport["metadata"] = {};
-  const maxMetaRow = headerRowIndex > 0 ? headerRowIndex : Math.min(rows.length, 5);
+  const maxMetaRow = headerRowIndex > 0 ? headerRowIndex : Math.min(rows.length, 12);
 
   for (let r = 0; r < maxMetaRow; r++) {
     const row = rows[r];
     if (!Array.isArray(row)) continue;
 
-    for (let c = 0; c < row.length; c++) {
-      const cellVal = String(row[c] || "").trim();
-      if (!cellVal) continue;
+    // Collect non-empty tokens in the row
+    const tokens: { col: number; text: string }[] = [];
+    row.forEach((cell, idx) => {
+      const str = cell !== undefined && cell !== null ? String(cell).trim() : "";
+      if (str) tokens.push({ col: idx, text: str });
+    });
 
-      let key = cellVal;
-      let val = "";
+    if (tokens.length === 0) continue;
 
-      if (cellVal.includes(":")) {
-        const idx = cellVal.indexOf(":");
-        key = cellVal.substring(0, idx).trim();
-        val = cellVal.substring(idx + 1).trim();
-        if (!val && c + 1 < row.length && row[c + 1] !== undefined) {
-          val = String(row[c + 1]).trim();
+    for (let i = 0; i < tokens.length; i++) {
+      const t = tokens[i];
+      const norm = t.text.toLowerCase().replace(/[^a-z0-9]/g, "");
+
+      // Helper to collect subsequent tokens until next recognized label
+      const collectValue = (startIdx: number) => {
+        const collected: string[] = [];
+        let j = startIdx;
+        // Skip colon token if in separate cell
+        if (j < tokens.length && tokens[j].text === ":") {
+          j++;
         }
-      } else if (c + 1 < row.length && row[c + 1] !== undefined && row[c + 1] !== "") {
-        val = String(row[c + 1]).trim();
-      }
+        while (j < tokens.length) {
+          const nextNorm = tokens[j].text.toLowerCase().replace(/[^a-z0-9]/g, "");
+          if (
+            ["refno", "referenceno", "labno", "sampleno", "date", "referredby", "doctor", "age", "agesex", "sex"].includes(nextNorm) &&
+            tokens[j].col > t.col + 2
+          ) {
+            break;
+          }
+          collected.push(tokens[j].text);
+          j++;
+        }
+        return collected.join(" ").trim();
+      };
 
-      if (!val) continue;
-
-      const normKey = key.toLowerCase().replace(/[^a-z0-9]/g, "");
-      if (/^(patientname|patient|name|clientname|ptname)$/.test(normKey)) {
-        metadata.patientName = val;
-      } else if (/^(ref(erence)?no|referencenumber|sampleno|labno|sampleid|accession|barcode)$/.test(normKey)) {
-        metadata.referenceNo = val;
-      } else if (/^(patientid|patientids|mrn|pid|hospitalno)$/.test(normKey)) {
-        metadata.patientIds = val;
-      } else if (/^(phone|patientphone|contact|mobile|tel)$/.test(normKey)) {
-        metadata.patientPhone = val;
-      } else if (/^(agegender|agesex|ageandgender)$/.test(normKey)) {
-        metadata.ageGender = val;
-      } else if (/^(sampledate|sampledatetime|collectiondate|collectedat|datecollected|samplingdate)$/.test(normKey)) {
-        metadata.sampleDateTime = val;
-      } else if (/^(reportdate|reportdatetime|reportedat|datereported|resultdate)$/.test(normKey)) {
-        metadata.reportDateTime = val;
-      } else if (/^(referredby|doctor|doctorname|physician|consultant|refby)$/.test(normKey)) {
-        metadata.referredBy = val;
-      } else if (/^(testprofile|testname|profile|investigation|panel)$/.test(normKey)) {
-        metadata.testProfile = val;
-      } else if (/^(mltname|mlt|technician|analyst|signature|performedby)$/.test(normKey)) {
-        metadata.mltName = val;
+      if (/^(patientname|patient|name|clientname|ptname)$/.test(norm)) {
+        const val = collectValue(i + 1);
+        if (val) metadata.patientName = val;
+      } else if (/^(refno|referenceno|ref|reference)$/.test(norm)) {
+        const val = collectValue(i + 1);
+        if (val) metadata.referenceNo = val;
+      } else if (/^(labno|sampleno)$/.test(norm)) {
+        const val = collectValue(i + 1);
+        if (val && !metadata.referenceNo) {
+          metadata.referenceNo = "LAB-" + val.replace(/\.0$/, "");
+        }
+      } else if (/^(patientid|patientids|mrn|pid|hospitalno)$/.test(norm)) {
+        const val = collectValue(i + 1);
+        if (val) metadata.patientIds = val;
+      } else if (/^(phone|patientphone|contact|mobile|tel)$/.test(norm)) {
+        const val = collectValue(i + 1);
+        if (val) metadata.patientPhone = val;
+      } else if (/^(agegender|agesex|ageandgender|age)$/.test(norm)) {
+        let val = collectValue(i + 1);
+        val = val.replace(/(\d+)\.0\s*Year\.?/i, "$1 Y /").replace(/\s*\/\s*/, " / ");
+        if (val) metadata.ageGender = val;
+      } else if (/^(date|sampledate|sampledatetime|collectiondate)$/.test(norm)) {
+        let val = collectValue(i + 1);
+        const num = parseFloat(val);
+        if (!isNaN(num) && num > 30000 && num < 60000) {
+          const d = new Date((num - 25569) * 86400 * 1000);
+          val = d.toLocaleDateString();
+        }
+        if (val) metadata.sampleDateTime = val;
+      } else if (/^(referredby|doctor|doctorname|physician|consultant|refby)$/.test(norm)) {
+        const val = collectValue(i + 1);
+        if (val) metadata.referredBy = val;
+      } else if (/^(testprofile|testname|profile|panel)$/.test(norm)) {
+        const val = collectValue(i + 1);
+        if (val) metadata.testProfile = val;
+      } else if (/^(mltname|mlt|technician|signature)$/.test(norm)) {
+        const val = collectValue(i + 1);
+        if (val) metadata.mltName = val;
       }
+    }
+
+    // Check for title header like "F U L L   B L O O D   C O U N T"
+    const joined = tokens.map((t) => t.text).join(" ").trim();
+    const deSpaced = joined.replace(/\s+/g, "").toUpperCase();
+    if (deSpaced.includes("FULLBLOODCOUNT") || deSpaced.includes("FBC")) {
+      metadata.testProfile = "Full Blood Count (FBC)";
     }
   }
 
   // 3. Parse Test Rows
   const parsedRows: ParsedTestRow[] = [];
-  let currentCategory = "NONE";
+  let currentCategory = "HAEMATOLOGY";
 
   for (let r = headerRowIndex + 1; r < rows.length; r++) {
     const row = rows[r];
     if (!Array.isArray(row)) continue;
 
-    const nameRaw = colMap.name !== -1 ? String(row[colMap.name] || "").trim() : "";
-    const rawResult = colMap.result !== -1 ? row[colMap.result] : "";
-    const result = rawResult !== undefined && rawResult !== null ? String(rawResult).trim() : "";
+    const nameCell = colMap.name !== -1 ? row[colMap.name] : undefined;
+    const resultCell = colMap.result !== -1 ? row[colMap.result] : undefined;
+
+    const nameRaw = nameCell !== undefined && nameCell !== null ? String(nameCell).trim() : "";
+    const resultRaw = resultCell !== undefined && resultCell !== null ? String(resultCell).trim() : "";
 
     // Skip empty or footer notes
     if (!nameRaw) continue;
@@ -365,32 +437,53 @@ export function parseLabExcel(
       continue;
     }
 
-    const unit = colMap.unit !== -1 ? String(row[colMap.unit] || "").trim() : "";
-    const referenceRange = colMap.referenceRange !== -1 ? String(row[colMap.referenceRange] || "").trim() : "";
-    const rawFlag = colMap.flag !== -1 ? row[colMap.flag] : "";
-    const rowCat = colMap.category !== -1 ? String(row[colMap.category] || "").trim() : "";
-
-    if (rowCat && rowCat !== currentCategory) {
-      currentCategory = rowCat;
-    }
-
-    // Skip if result, unit, and referenceRange are all empty (often a section header row)
-    if (!result && !unit && !referenceRange) {
-      // If row has only a name, it might be a Category title (e.g. "HAEMATOLOGY")
-      currentCategory = nameRaw;
+    // Check if this row is a section / subcategory header (e.g. "DIFFERENTIAL COUNT")
+    if (nameRaw && !resultRaw) {
+      const normCat = nameRaw.toLowerCase().replace(/[^a-z0-9]/g, "");
+      if (
+        normCat.includes("differential") ||
+        normCat.includes("haematology") ||
+        normCat.includes("biochemistry") ||
+        normCat.includes("lipid") ||
+        normCat.includes("urine")
+      ) {
+        currentCategory = nameRaw.toUpperCase();
+      }
       continue;
     }
 
-    const flag = normalizeFlag(rawFlag, result, referenceRange);
+    // Unit resolution:
+    let unit = "";
+    const valAtUnitCol = colMap.unit !== -1 && row[colMap.unit] !== undefined ? String(row[colMap.unit]).trim() : "";
+    if (valAtUnitCol && !/^[\d.]+$/.test(valAtUnitCol)) {
+      unit = valAtUnitCol;
+    } else {
+      // Look across adjacent cells between result and reference range
+      const endCol = colMap.referenceRange !== -1 ? colMap.referenceRange : row.length;
+      for (let c = colMap.result + 1; c < endCol; c++) {
+        const cellStr = row[c] !== undefined && row[c] !== null ? String(row[c]).trim() : "";
+        if (/^(%|g\/dl|fl|pg|x10[36]μl|x10[36]\/ul|x10[36]ul|\/cumm|mg\/dl|u\/l|mmol\/l|iu\/l)$/i.test(cellStr)) {
+          unit = cellStr;
+          break;
+        }
+      }
+    }
+
+    const rawRef = colMap.referenceRange !== -1 && row[colMap.referenceRange] !== undefined ? String(row[colMap.referenceRange]).trim() : "";
+    const rawFlag = colMap.flag !== -1 && row[colMap.flag] !== undefined ? String(row[colMap.flag]).trim() : "";
+    const rowCat = colMap.category !== -1 && row[colMap.category] !== undefined ? String(row[colMap.category]).trim() : "";
+
+    const formattedResult = formatResultValue(resultRaw);
+    const flag = normalizeFlag(rawFlag, formattedResult, rawRef);
 
     // Try matching with an existing result entry
     const matchedExisting = currentResults.find((existing) => isBiomarkerMatch(existing.name, nameRaw));
 
     parsedRows.push({
       name: matchedExisting ? matchedExisting.name : nameRaw,
-      result,
+      result: formattedResult,
       unit: unit || (matchedExisting?.unit || ""),
-      referenceRange: referenceRange || (matchedExisting?.referenceRange || ""),
+      referenceRange: rawRef || (matchedExisting?.referenceRange || ""),
       flag,
       category: rowCat || (matchedExisting?.category || currentCategory || "NONE"),
       matchedExistingId: matchedExisting?.id,
