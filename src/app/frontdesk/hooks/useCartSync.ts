@@ -114,6 +114,7 @@ export type AppointmentPayload = {
   isUpfront: boolean;
   invoice?: any;
   allAppointments?: any[];
+  bookingReference?: string;
 };
 
 let globalBc: BroadcastChannel | null = null;
