@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { ScanBarcode, User, Phone, Calendar, ArrowRight, CheckCircle2, Clock, FlaskConical, Stethoscope } from "lucide-react";
+import { ScanBarcode, User, Phone, Calendar, ArrowRight, CheckCircle2, Clock, FlaskConical, Stethoscope, XCircle } from "lucide-react";
 
 export interface ConsolidatedTestItem {
   requestId: string;
@@ -171,22 +171,37 @@ export function ConsolidatedLabManifestModal({
                   </div>
 
                   <div className="flex items-center gap-3 shrink-0">
-                    <span className={`inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-full ${
-                      test.status === "COMPLETED" 
-                        ? "bg-green-500/10 text-green-700 dark:text-green-300 border border-green-500/20"
-                        : test.status === "IN_PROGRESS"
-                        ? "bg-blue-500/10 text-blue-700 dark:text-blue-300 border border-blue-500/20"
-                        : "bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/20"
-                    }`}>
-                      {test.status === "COMPLETED" ? (
-                        <CheckCircle2 className="w-3.5 h-3.5 text-green-600" />
-                      ) : (
-                        <Clock className="w-3.5 h-3.5 text-amber-600" />
-                      )}
-                      {test.status}
-                    </span>
+                    {test.status === "CANCELLED" ? (
+                      <span className="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-full bg-red-500/10 text-red-700 dark:text-red-300 border border-red-500/20">
+                        <XCircle className="w-3.5 h-3.5 text-red-600" />
+                        CANCELLED
+                      </span>
+                    ) : (
+                      <span className={`inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-full ${
+                        test.status === "COMPLETED" 
+                          ? "bg-green-500/10 text-green-700 dark:text-green-300 border border-green-500/20"
+                          : test.status === "IN_PROGRESS"
+                          ? "bg-blue-500/10 text-blue-700 dark:text-blue-300 border border-blue-500/20"
+                          : "bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/20"
+                      }`}>
+                        {test.status === "COMPLETED" ? (
+                          <CheckCircle2 className="w-3.5 h-3.5 text-green-600" />
+                        ) : (
+                          <Clock className="w-3.5 h-3.5 text-amber-600" />
+                        )}
+                        {test.status}
+                      </span>
+                    )}
 
-                    {test.isOutsideTest ? (
+                    {test.status === "CANCELLED" ? (
+                      <Button
+                        size="sm"
+                        disabled
+                        className="gap-1.5 h-8 text-xs font-semibold opacity-50 cursor-not-allowed bg-muted text-muted-foreground"
+                      >
+                        <span>Cancelled</span>
+                      </Button>
+                    ) : test.isOutsideTest ? (
                       <Button
                         size="sm"
                         onClick={() => {
