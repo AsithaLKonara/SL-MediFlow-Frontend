@@ -49,6 +49,8 @@ export interface ShiftSummaryData {
   cashCollected?: number;
   cashRefunds?: number;
   doctorCashDisbursed?: number;
+  cashExpenses?: number;
+  totalExpenses?: number;
   expectedCash: number;
   declaredCash: number;
   actualCash?: number;
@@ -263,6 +265,12 @@ export const ShiftSummaryReceipt = forwardRef<HTMLDivElement, ShiftSummaryReceip
               <div className="flex justify-between text-amber-900">
                 <span>(-) Doctor Payouts:</span>
                 <span>-{formatCurrency(summary.doctorCashDisbursed)}</span>
+              </div>
+            )}
+            {((summary.cashExpenses ?? summary.totalExpenses) ?? 0) > 0 && (
+              <div className="flex justify-between text-rose-900">
+                <span>(-) Expenses/Cashout:</span>
+                <span>-{formatCurrency(summary.cashExpenses ?? summary.totalExpenses ?? 0)}</span>
               </div>
             )}
             <div className="flex justify-between font-bold border-t border-dotted border-black pt-0.5">

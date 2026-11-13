@@ -92,6 +92,9 @@ export function buildShiftSummaryEscPos(summary: ShiftSummaryData): EscPosBuilde
   if (summary.doctorCashDisbursed && summary.doctorCashDisbursed > 0) {
     builder.textLine(`Doctor Cash Payouts(-): -${formatLKR(summary.doctorCashDisbursed)}`);
   }
+  if ((summary.cashExpenses || summary.totalExpenses || 0) > 0) {
+    builder.textLine(`Expenses/Cashouts (-): -${formatLKR(summary.cashExpenses || summary.totalExpenses || 0)}`);
+  }
 
   builder
     .textLine(line)
