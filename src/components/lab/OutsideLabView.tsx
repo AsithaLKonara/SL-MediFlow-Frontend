@@ -17,7 +17,10 @@ import {
   Phone,
   Sparkles,
   Settings2,
-  ScanBarcode
+  ScanBarcode,
+  Wallet,
+  Printer,
+  Receipt
 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -25,6 +28,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+import OutsourceLabCashoutModal from "./OutsourceLabCashoutModal";
+import { OutsourceLabVoucherData } from "./OutsourceLabCashoutReceipt";
 
 export interface OutsideLabItem {
   id: string;
@@ -49,6 +54,11 @@ export interface OutsideLabItem {
   reportUrl?: string | null;
   handedOverAt?: string | null;
   handedOverBy?: string | null;
+  outsourcePaid?: boolean;
+  outsourcePaidAt?: string | null;
+  outsourceReceiptNo?: string | null;
+  outsourcePaidTo?: string | null;
+  outsourcePaidCost?: number | null;
 }
 
 interface OutsideLabViewProps {
@@ -56,6 +66,7 @@ interface OutsideLabViewProps {
   onOpenConfigModal: () => void;
   onUpdateStatus?: (itemId: string, newStatus: OutsideLabItem["status"], options?: { reportUrl?: string }) => void;
   initialSearch?: string;
+  onRefresh?: () => void;
 }
 
 export default function OutsideLabView({
@@ -63,6 +74,7 @@ export default function OutsideLabView({
   onOpenConfigModal,
   onUpdateStatus,
   initialSearch,
+  onRefresh,
 }: OutsideLabViewProps) {
   const [searchQuery, setSearchQuery] = useState(initialSearch || "");
   const [centerFilter, setCenterFilter] = useState<string>("ALL");
@@ -70,6 +82,11 @@ export default function OutsideLabView({
   const [receivingItem, setReceivingItem] = useState<OutsideLabItem | null>(null);
   const [uploadedFile, setUploadedFile] = useState<File | null>(null);
   const [isSubmittingReceipt, setIsSubmittingReceipt] = useState(false);
+
+  // Outsource Lab Cashout state
+  const [isCashoutModalOpen, setIsCashoutModalOpen] = useState(false);
+  const [cashoutTargetCenter, setCashoutTargetCenter] = useState<string>("Asiri Laboratories");
+  const [reprintVoucher, setReprintVoucher] = useState<OutsourceLabVoucherData | null>(null);
 
   // Sync with prop updates
   React.useEffect(() => {
@@ -417,6 +434,21 @@ export default function OutsideLabView({
             <Settings2 className="w-4 h-4" />
             Setup Commissions
           </Button>
+
+          <Button
+            type="button"
+            size="sm"
+            onClick={() => {
+              setCashoutTargetCenter(centerFilter !== "ALL" ? centerFilter : "Asiri Laboratories");
+              setReprintVoucher(null);
+              setIsCashoutModalOpen(true);
+            }}
+            data-testid="open-outsource-cashout-btn"
+            className="gap-1.5 font-bold h-9 bg-cyan-600 hover:bg-cyan-700 text-white shadow-sm whitespace-nowrap"
+          >
+            <Wallet className="w-4 h-4" />
+            Cashout Partner Lab
+          </Button>
         </div>
       </div>
 
@@ -511,6 +543,56 @@ export default function OutsideLabView({
                         <div className="text-xs font-black text-blue-600 pt-0.5 border-t border-dashed">
                           Customer Fee: LKR {item.totalPrice.toLocaleString()}
                         </div>
+                        {item.outsourcePaid ? (
+                          <div className="pt-1 flex items-center gap-1.5" data-testid={`paid-badge-${item.id}`}>
+                            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-500/15 text-emerald-600 border border-emerald-500/30 font-mono">
+                              <CheckCircle2 className="w-3 h-3 text-emerald-600" />
+                              Paid ({item.outsourceReceiptNo || "EXP-OUT"})
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setReprintVoucher({
+                                  receiptNumber: item.outsourceReceiptNo || "EXP-OUT-AMAZ",
+                                  partnerCenter: item.outsourcedCenter,
+                                  disbursedAmount: item.basePrice,
+                                  totalPatientBilled: item.totalPrice,
+                                  totalHospitalCommission: item.hospitalCommission,
+                                  items: [
+                                    {
+                                      id: item.id,
+                                      tokenNumber: item.tokenNumber,
+                                      bookingReference: item.bookingReference,
+                                      patientName: item.patient.fullName,
+                                      testName: item.testName,
+                                      basePrice: item.basePrice,
+                                      hospitalCommission: item.hospitalCommission,
+                                      totalPrice: item.totalPrice,
+                                    },
+                                  ],
+                                  paymentMethod: "CASH (Drawer)",
+                                  notes: "Reprinted from Outside Lab portal",
+                                  cashierName: "Front Desk Cashier",
+                                  timestamp: item.outsourcePaidAt
+                                    ? new Date(item.outsourcePaidAt).toLocaleString()
+                                    : new Date().toLocaleString(),
+                                });
+                                setIsCashoutModalOpen(true);
+                              }}
+                              title="Print Disbursement Voucher"
+                              className="p-1 hover:bg-muted rounded text-muted-foreground hover:text-foreground cursor-pointer"
+                            >
+                              <Printer className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        ) : (
+                          <div className="pt-0.5">
+                            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-amber-500/10 text-amber-600 border border-amber-500/20">
+                              <DollarSign className="w-2.5 h-2.5" />
+                              Unpaid to Lab
+                            </span>
+                          </div>
+                        )}
                       </div>
                     </td>
 
@@ -731,6 +813,23 @@ export default function OutsideLabView({
           </div>
         </div>
       )}
+
+      {/* OUTSOURCE LAB CASHOUT MODAL & VOUCHER PRINT */}
+      <OutsourceLabCashoutModal
+        isOpen={isCashoutModalOpen}
+        onClose={() => {
+          setIsCashoutModalOpen(false);
+          setReprintVoucher(null);
+        }}
+        items={localItems}
+        defaultCenter={cashoutTargetCenter}
+        reprintVoucherData={reprintVoucher}
+        onSuccess={() => {
+          if (onRefresh) {
+            onRefresh();
+          }
+        }}
+      />
     </div>
   );
 }

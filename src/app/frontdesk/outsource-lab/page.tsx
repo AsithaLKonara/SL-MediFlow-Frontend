@@ -25,7 +25,7 @@ function FrontdeskOutsourceLabInner() {
   const initialSearch = searchParams.get("search") || searchParams.get("barcode") || searchParams.get("token") || "";
 
   const [selectedDate, setSelectedDate] = useState<string>(() => {
-    return new Date().toISOString().split("T")[0];
+    return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Colombo" }).format(new Date());
   });
   const [items, setItems] = useState<OutsideLabItem[]>([]);
   const [catalogTests, setCatalogTests] = useState<CatalogTestItem[]>([]);
@@ -99,6 +99,11 @@ function FrontdeskOutsourceLabInner() {
             reportUrl: item.reportUrl,
             handedOverAt: item.handedOverAt,
             handedOverBy: item.handedOverBy,
+            outsourcePaid: item.outsourcePaid || false,
+            outsourcePaidAt: item.outsourcePaidAt || null,
+            outsourceReceiptNo: item.outsourceReceiptNo || null,
+            outsourcePaidTo: item.outsourcePaidTo || null,
+            outsourcePaidCost: item.outsourcePaidCost || null,
           }));
         }
       }
@@ -285,6 +290,7 @@ function FrontdeskOutsourceLabInner() {
         onOpenConfigModal={() => setIsConfigModalOpen(true)}
         onUpdateStatus={handleUpdateStatus}
         initialSearch={initialSearch}
+        onRefresh={fetchDailyReports}
       />
 
       {/* PRICING & COMMISSION CONFIGURATION MODAL */}
