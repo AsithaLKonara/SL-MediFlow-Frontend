@@ -25,6 +25,8 @@ interface LabOrderModalProps {
   onConfirm: (selectedTests: LabTestItem[], isUrgent: boolean) => void;
   initialSelectedTests?: LabTestItem[];
   initialIsUrgent?: boolean;
+  alreadyBookedTestIds?: Set<string>;
+  alreadyBookedTestNames?: Set<string>;
 }
 
 export function LabOrderModal({
@@ -32,7 +34,9 @@ export function LabOrderModal({
   onClose,
   onConfirm,
   initialSelectedTests = [],
-  initialIsUrgent = false
+  initialIsUrgent = false,
+  alreadyBookedTestIds,
+  alreadyBookedTestNames
 }: LabOrderModalProps) {
   const [catalog, setCatalog] = useState<LabTestItem[]>([]);
   const [isLoading, setIsLoading] = useState(false);
@@ -219,6 +223,8 @@ export function LabOrderModal({
           ) : (
             filteredTests.map(test => {
               const isSelected = !!selectedMap[test.id];
+              const isAlreadyBooked = (alreadyBookedTestIds && alreadyBookedTestIds.has(test.id)) ||
+                (alreadyBookedTestNames && alreadyBookedTestNames.has(test.name.toLowerCase()));
               return (
                 <div
                   key={test.id}
@@ -228,7 +234,9 @@ export function LabOrderModal({
                     "flex items-center justify-between p-3 rounded-lg border cursor-pointer transition-all",
                     isSelected 
                       ? "bg-blue-500/10 border-blue-500/30 shadow-xs" 
-                      : "bg-card hover:bg-muted/40 border-border/60"
+                      : isAlreadyBooked
+                        ? "bg-amber-500/5 border-amber-500/30 hover:bg-amber-500/10"
+                        : "bg-card hover:bg-muted/40 border-border/60"
                   )}
                 >
                   <div className="flex items-center gap-3">
@@ -241,10 +249,15 @@ export function LabOrderModal({
                       {isSelected && <Check className="w-3 h-3 stroke-[3]" />}
                     </div>
                     <div>
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-2 flex-wrap">
                         <span className={cn("text-xs font-semibold", isSelected ? "text-blue-600 dark:text-blue-400" : "text-foreground")}>
                           {test.name}
                         </span>
+                        {isAlreadyBooked && (
+                          <span className="text-[10px] px-2 py-0.5 bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300 rounded-full font-bold border border-amber-300">
+                            Booked at Front Desk
+                          </span>
+                        )}
                         {test.code && (
                           <span className="text-[10px] px-1.5 py-0.2 bg-muted rounded font-mono text-muted-foreground">
                             {test.code}

@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useState, use, useRef } from "react";
+import { useEffect, useState, use, useRef, useMemo } from "react";
 import { toast } from "sonner";
-import { ArrowLeft, AlertTriangle, Plus, Trash2, CheckCircle2, Save, FileText, Activity, User, Beaker, FlaskConical, FilePen, Printer, Loader2, ScanBarcode, DollarSign, Edit3, X, FilePlus2, Award } from "lucide-react";
+import { ArrowLeft, AlertTriangle, AlertCircle, Plus, Trash2, CheckCircle2, Save, FileText, Activity, User, Beaker, FlaskConical, FilePen, Printer, Loader2, ScanBarcode, DollarSign, Edit3, X, FilePlus2, Award } from "lucide-react";
 import Link from "next/link";
 import { io } from "socket.io-client";
 import { useReactToPrint } from "react-to-print";
@@ -164,6 +164,22 @@ export default function ConsultationPage() {
   const [isExtraServicesModalOpen, setIsExtraServicesModalOpen] = useState(false);
   const [availableExtraServices, setAvailableExtraServices] = useState<any[]>([]);
   const [customDocFee, setCustomDocFee] = useState<number>(2500);
+
+  const alreadyBookedTestIds = useMemo(() => {
+    const set = new Set<string>();
+    (patient?.labResults || []).forEach((lr: any) => {
+      (lr.testIds || []).forEach((tid: string) => set.add(tid));
+    });
+    return set;
+  }, [patient?.labResults]);
+
+  const alreadyBookedTestNames = useMemo(() => {
+    const set = new Set<string>();
+    (patient?.labResults || []).forEach((lr: any) => {
+      (lr.tests || []).forEach((tName: string) => set.add(tName.toLowerCase()));
+    });
+    return set;
+  }, [patient?.labResults]);
 
   // OPD Doctor Fee State
   const [selectedFee, setSelectedFee] = useState<number | null>(null);
@@ -708,7 +724,14 @@ export default function ConsultationPage() {
           })
         });
         if (labRes.ok) {
-          toast.success("Lab orders forwarded to Laboratory.");
+          const resData = await labRes.json().catch(() => ({}));
+          if (resData.duplicatePrevented) {
+            toast.info(resData.message || "Selected lab tests were already booked. Duplicate charges skipped.");
+          } else if (resData.skippedDuplicates && resData.skippedDuplicates.length > 0) {
+            toast.success(`Lab orders forwarded. (Skipped duplicate charges for: ${resData.skippedDuplicates.join(", ")})`);
+          } else {
+            toast.success("Lab orders forwarded to Laboratory.");
+          }
           setSelectedTests([]);
         } else {
           const labErr = await labRes.json().catch(() => ({}));
@@ -992,6 +1015,18 @@ export default function ConsultationPage() {
                 <FlaskConical className="w-3.5 h-3.5 text-blue-500" /> Investigations & Procedures
               </h3>
             </div>
+
+            {alreadyBookedTestNames.size > 0 && (
+              <div className="p-2.5 rounded-lg border border-amber-500/30 bg-amber-500/5 text-xs flex items-start gap-2">
+                <AlertCircle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+                <div>
+                  <span className="font-semibold text-amber-800 dark:text-amber-300">Active Front Desk Lab Bookings:</span>
+                  <div className="text-[11px] text-muted-foreground mt-0.5">
+                    {Array.from(alreadyBookedTestNames).map((n: string) => n.toUpperCase()).join(", ")}. These investigations are already booked for this visit and will not be double charged.
+                  </div>
+                </div>
+              </div>
+            )}
 
             {/* 2 Clean Action Buttons */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -1840,6 +1875,8 @@ export default function ConsultationPage() {
         }}
         initialSelectedTests={selectedTests}
         initialIsUrgent={isUrgent}
+        alreadyBookedTestIds={alreadyBookedTestIds}
+        alreadyBookedTestNames={alreadyBookedTestNames}
       />
 
       <ExtraServiceOrderModal
