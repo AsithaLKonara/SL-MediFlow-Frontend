@@ -150,6 +150,8 @@ const dispatchRxPosMessage = (msg: any) => {
 export type RxMetaPayload = {
   doctorName?: string;
   patientName?: string;
+  patientPhone?: string;
+  patientAge?: string | number;
   bookingReference?: string;
   consultationFee?: number;
   invoice?: any;

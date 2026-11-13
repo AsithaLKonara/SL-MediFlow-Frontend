@@ -4,7 +4,8 @@ import { useState, useRef, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Users, Ticket, Phone, Search, PlusCircle, FileText, CheckCircle, Loader2, FlaskConical, RefreshCw, UserRound, Stethoscope, FilePlus2, Calendar as CalendarIcon, Trash2, Plus, ShoppingBag, Clock } from "lucide-react";
+import { Users, Ticket, Phone, Search, PlusCircle, FileText, CheckCircle, Loader2, FlaskConical, RefreshCw, UserRound, Stethoscope, FilePlus2, Calendar as CalendarIcon, Trash2, Plus, ShoppingBag, Clock, User } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogClose } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -490,6 +491,20 @@ export function TokenPane() {
   };
 
   const handleGenerateToken = async () => {
+    if (!patientPhone || !patientPhone.trim()) {
+      toast.error("Patient Phone Number is required.");
+      return;
+    }
+    if (!patientName || !patientName.trim()) {
+      toast.error("Patient Full Name is required.");
+      return;
+    }
+    const parsedAge = patientAge ? parseInt(patientAge, 10) : NaN;
+    if (isNaN(parsedAge) || parsedAge <= 0 || parsedAge > 130) {
+      toast.error("Valid Patient Age is required (1-130).");
+      return;
+    }
+
     if (!selectedDocId && selectedTestIds.size === 0 && selectedServiceIds.size === 0) {
       toast.error("Please select a doctor, lab test, or extra service.");
       return;
@@ -1001,23 +1016,50 @@ export function TokenPane() {
               </p>
             )}
 
-            {/* Quick Registration Form */}
+            {/* Patient Registration Form */}
             <div className="pt-2 border-t border-border mt-2 space-y-4">
-              <h3 className="font-medium text-muted-foreground text-sm flex items-center gap-2">
-                <PlusCircle className="w-4 h-4" /> Quick Register (Optional)
+              <h3 className="font-semibold text-foreground text-sm flex items-center gap-2">
+                <User className="w-4 h-4 text-primary" /> Patient Information <span className="text-red-500 font-bold">* (Mandatory)</span>
               </h3>
               <div className="grid grid-cols-3 gap-3">
                 <div className="space-y-1">
-                  <label className="text-xs text-muted-foreground">Full Name</label>
-                  <Input value={patientName} onChange={(e) => setPatientName(e.target.value)} placeholder="John Doe" className="bg-card border-border" />
+                  <label className="text-xs font-medium text-foreground flex items-center gap-1">
+                    Full Name <span className="text-red-500">*</span>
+                  </label>
+                  <Input 
+                    data-testid="input-walkin-name"
+                    value={patientName} 
+                    onChange={(e) => setPatientName(e.target.value)} 
+                    placeholder="e.g. John Doe" 
+                    className={cn("bg-card border-border", !patientName.trim() && "border-amber-500/50")} 
+                  />
                 </div>
                 <div className="space-y-1">
-                  <label className="text-xs text-muted-foreground">Age</label>
-                  <Input type="number" value={patientAge} onChange={(e) => setPatientAge(e.target.value)} placeholder="45" className="bg-card border-border" />
+                  <label className="text-xs font-medium text-foreground flex items-center gap-1">
+                    Age <span className="text-red-500">*</span>
+                  </label>
+                  <Input 
+                    data-testid="input-walkin-age"
+                    type="number" 
+                    value={patientAge} 
+                    onChange={(e) => setPatientAge(e.target.value)} 
+                    placeholder="e.g. 45" 
+                    min="1"
+                    max="130"
+                    className={cn("bg-card border-border", (!patientAge || parseInt(patientAge, 10) <= 0) && "border-amber-500/50")} 
+                  />
                 </div>
                 <div className="space-y-1">
-                  <label className="text-xs text-muted-foreground">Phone (For SMS)</label>
-                  <Input value={patientPhone} onChange={(e) => setPatientPhone(e.target.value)} placeholder="077..." className="bg-card border-border" />
+                  <label className="text-xs font-medium text-foreground flex items-center gap-1">
+                    Phone (For SMS) <span className="text-red-500">*</span>
+                  </label>
+                  <Input 
+                    data-testid="input-walkin-phone"
+                    value={patientPhone} 
+                    onChange={(e) => setPatientPhone(e.target.value)} 
+                    placeholder="e.g. 077..." 
+                    className={cn("bg-card border-border", !patientPhone.trim() && "border-amber-500/50")} 
+                  />
                 </div>
               </div>
             </div>
