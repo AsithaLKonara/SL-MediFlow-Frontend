@@ -302,10 +302,10 @@ export default function CancellationsAndRefundsPage() {
           <div>
             <div className="flex items-center gap-2">
               <h1 className="text-xl md:text-2xl font-black tracking-tight text-white flex items-center gap-2">
-                <RotateCcw className="w-6 h-6 text-rose-500" />
+                <RotateCcw className="w-6 h-6 text-red-500" />
                 Booking Cancellation & Refund Center
               </h1>
-              <Badge variant="outline" className="border-rose-500/30 text-rose-400 bg-rose-500/10 text-xs">
+              <Badge variant="outline" className="border-red-500/40 text-red-400 bg-red-500/10 text-xs font-semibold">
                 Frontdesk Portal
               </Badge>
             </div>
@@ -352,8 +352,8 @@ export default function CancellationsAndRefundsPage() {
 
         <Card className="bg-neutral-900/60 border-neutral-800">
           <CardHeader className="p-4 pb-2">
-            <CardDescription className="text-xs text-rose-400">Cancelled Bookings</CardDescription>
-            <CardTitle className="text-2xl font-bold text-rose-400">{cancelledCount}</CardTitle>
+            <CardDescription className="text-xs text-red-400 font-medium">Cancelled Bookings</CardDescription>
+            <CardTitle className="text-2xl font-bold text-red-500">{cancelledCount}</CardTitle>
           </CardHeader>
           <CardContent className="p-4 pt-0 text-xs text-neutral-500">
             {totalBookingsCount > 0 ? `${((cancelledCount / totalBookingsCount) * 100).toFixed(1)}% cancellation rate` : "No tokens recorded"}
@@ -600,12 +600,14 @@ export default function CancellationsAndRefundsPage() {
                         </Button>
                       ) : (
                         <Button
+                          id={`btn-cancel-refund-${b.id}`}
+                          data-testid="btn-cancel-refund"
                           variant="destructive"
                           size="sm"
                           onClick={() => openCancelModal(b)}
-                          className="bg-rose-600/90 hover:bg-rose-600 text-xs gap-1.5 shadow-sm"
+                          className="bg-red-600 hover:bg-red-500 active:bg-red-700 text-white font-bold text-xs gap-1.5 shadow-md shadow-red-950/50 border border-red-500 hover:border-red-400 transition-all cursor-pointer"
                         >
-                          <RotateCcw className="w-3.5 h-3.5" />
+                          <RotateCcw className="w-3.5 h-3.5 text-white" />
                           Cancel & Refund
                         </Button>
                       )}
@@ -624,7 +626,7 @@ export default function CancellationsAndRefundsPage() {
         <DialogContent className="sm:max-w-[500px] bg-neutral-900 border-neutral-800 text-neutral-100">
           <DialogHeader>
             <DialogTitle className="text-lg font-bold text-white flex items-center gap-2">
-              <RotateCcw className="w-5 h-5 text-rose-500" />
+              <RotateCcw className="w-5 h-5 text-red-500" />
               Cancel Token #{selectedBooking?.tokenNumber}
             </DialogTitle>
             <DialogDescription className="text-xs text-neutral-400">
@@ -660,7 +662,7 @@ export default function CancellationsAndRefundsPage() {
                     <span>Rs. {selectedBooking.totalRefunded.toFixed(2)}</span>
                   </div>
                 )}
-                <div className="flex justify-between text-rose-400 font-bold border-t border-dashed border-neutral-800 pt-1">
+                <div className="flex justify-between text-red-400 font-bold border-t border-dashed border-neutral-800 pt-1">
                   <span>Available to Refund:</span>
                   <span>Rs. {selectedBooking.refundableAmount.toFixed(2)}</span>
                 </div>
@@ -672,7 +674,7 @@ export default function CancellationsAndRefundsPage() {
                 <select
                   value={reason}
                   onChange={(e) => setReason(e.target.value)}
-                  className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-3 py-2 text-xs text-neutral-200 outline-none focus:border-rose-500"
+                  className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-3 py-2 text-xs text-neutral-200 outline-none focus:border-red-500"
                 >
                   {REASONS.map((r) => (
                     <option key={r} value={r}>
@@ -695,22 +697,22 @@ export default function CancellationsAndRefundsPage() {
 
               {/* Financial Refund Toggle & Amount */}
               {selectedBooking.totalPaid > 0 && (
-                <div className="bg-rose-500/5 border border-rose-500/20 p-3 rounded-xl space-y-2">
+                <div className="bg-red-500/10 border border-red-500/30 p-3 rounded-xl space-y-2">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
-                      <Banknote className="w-4 h-4 text-rose-400" />
+                      <Banknote className="w-4 h-4 text-red-400" />
                       <span className="text-xs font-bold text-white">Process Financial Refund</span>
                     </div>
                     <input
                       type="checkbox"
                       checked={processRefund}
                       onChange={(e) => setProcessRefund(e.target.checked)}
-                      className="rounded border-neutral-700 text-rose-500 focus:ring-rose-500 cursor-pointer w-4 h-4"
+                      className="rounded border-neutral-700 text-red-600 focus:ring-red-500 cursor-pointer w-4 h-4"
                     />
                   </div>
 
                   {processRefund && (
-                    <div className="pt-2 border-t border-rose-500/20 flex items-center justify-between gap-3">
+                    <div className="pt-2 border-t border-red-500/20 flex items-center justify-between gap-3">
                       <span className="text-xs text-neutral-400">Refund Amount (LKR):</span>
                       <Input
                         type="number"
@@ -719,7 +721,7 @@ export default function CancellationsAndRefundsPage() {
                         max={selectedBooking.refundableAmount}
                         min="0"
                         step="10"
-                        className="w-32 bg-neutral-950 border-rose-500/40 text-right text-sm font-bold text-rose-400"
+                        className="w-32 bg-neutral-950 border-red-500/60 text-right text-sm font-bold text-red-400"
                       />
                     </div>
                   )}
@@ -744,10 +746,12 @@ export default function CancellationsAndRefundsPage() {
               Cancel
             </Button>
             <Button
+              id="btn-confirm-cancel-refund"
+              data-testid="btn-confirm-cancel-refund"
               variant="destructive"
               onClick={handleConfirmCancelRefund}
               disabled={submitting}
-              className="bg-rose-600 hover:bg-rose-700 text-xs gap-1.5"
+              className="bg-red-600 hover:bg-red-500 active:bg-red-700 text-white font-bold text-xs gap-1.5 shadow-md shadow-red-950/50 border border-red-500 hover:border-red-400 transition-all cursor-pointer"
             >
               {submitting ? "Processing..." : "Confirm & Issue Voucher"}
             </Button>
