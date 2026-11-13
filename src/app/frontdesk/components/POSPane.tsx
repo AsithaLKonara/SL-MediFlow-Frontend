@@ -3,8 +3,9 @@
 import { useState, useEffect, useMemo } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { ShoppingCart, ScanLine, CreditCard, Trash2, Banknote, QrCode, Building, Wallet, Loader2, AlertTriangle } from "lucide-react";
+import { ShoppingCart, ScanLine, CreditCard, Trash2, Banknote, QrCode, Building, Wallet, Loader2, AlertTriangle, User, Lock } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useCartSync, useRxToPOS, CartItem } from "../hooks/useCartSync";
 import { useBarcodeScanner } from "@/hooks/useBarcodeScanner";
@@ -20,6 +21,7 @@ import { MergedReceiptTemplate } from "../../../components/printing/MergedReceip
 import { CheckCircle2, Printer } from "lucide-react";
 import { useAuth } from "@/components/providers/AuthProvider";
 import { POSHistoryModal } from "./POSHistoryModal";
+import { CashoutModal } from "./CashoutModal";
 import { calculateDispenseQuantity, calculateStockUnits } from "@/lib/prescriptionUtils";
 import { useCallback } from "react";
 import { openCashDrawer } from "@/lib/cashDrawer";
@@ -59,7 +61,11 @@ export function POSPane() {
   const [activeVisitId, setActiveVisitId] = useState<string | null>(null);
   const [pendingTokenPayload, setPendingTokenPayload] = useState<any | null>(null);
   const [pendingAppointmentPayload, setPendingAppointmentPayload] = useState<any | null>(null);
+  const [posPatientName, setPosPatientName] = useState<string>("");
+  const [posPatientPhone, setPosPatientPhone] = useState<string>("");
+  const [posPatientAge, setPosPatientAge] = useState<string>("");
   const [isProcessing, setIsProcessing] = useState(false);
+  const [isCashoutOpen, setIsCashoutOpen] = useState(false);
   const [receiptData, setReceiptData] = useState<any>(null);
   const [tokenReceiptData, setTokenReceiptData] = useState<any>(null);
   const [receivedAmountInput, setReceivedAmountInput] = useState<string>("");
@@ -199,11 +205,21 @@ export function POSPane() {
           isAppointmentCheckout: false,
         });
 
+        if (meta?.patientName) setPosPatientName(meta.patientName);
+        if (meta?.patientPhone) setPosPatientPhone(meta.patientPhone);
+        if (meta?.patientAge) setPosPatientAge(String(meta.patientAge));
+
         // Broadcast status to TokenPane so it can lock the UI
         notifyRxStatus(rxId, "IN_PROGRESS");
         toast.success(`${rxItems.length} medicine(s) and consultation details loaded into POS.`);
       },
       (tokenPayload: any) => {
+        if (tokenPayload.patientName) setPosPatientName(tokenPayload.patientName);
+        if (tokenPayload.patientPhone) setPosPatientPhone(tokenPayload.patientPhone);
+        if (tokenPayload.ageFallback || tokenPayload.patientAge) {
+          setPosPatientAge(String(tokenPayload.ageFallback || tokenPayload.patientAge));
+        }
+
         if (tokenPayload.isAppointmentCheckout) {
           setPendingAppointmentPayload(tokenPayload);
           setPendingTokenPayload(null);
@@ -476,6 +492,88 @@ export function POSPane() {
     setCart(prev => prev.filter(item => item.id !== id));
   };
 
+  const handleRemoveTokenTest = (testId: string) => {
+    setPendingTokenPayload((prev: any) => {
+      if (!prev) return null;
+      const updatedTests = (prev.tests || []).filter((t: any) => t.id !== testId);
+      const updatedTestIds = (prev.testIds || []).filter((id: string) => id !== testId);
+      
+      const consultFee = prev.isUpfront ? (prev.doctorFee || 0) : 0;
+      const testsTotal = updatedTests.reduce((sum: number, t: any) => sum + (prev.customLabPrices?.[t.id] ?? t.price ?? 0), 0);
+      const servicesTotal = (prev.services || []).reduce((sum: number, s: any) => sum + (prev.customServicePrices?.[s.id] ?? s.price ?? 0), 0);
+      const newExpectedTotal = consultFee + testsTotal + servicesTotal;
+
+      if (!prev.doctorId && updatedTests.length === 0 && (prev.services || []).length === 0) {
+        return null;
+      }
+
+      return {
+        ...prev,
+        tests: updatedTests,
+        testIds: updatedTestIds,
+        expectedTotal: newExpectedTotal,
+      };
+    });
+    toast.success("Lab test removed from checkout.");
+  };
+
+  const handleRemoveTokenService = (serviceId: string) => {
+    setPendingTokenPayload((prev: any) => {
+      if (!prev) return null;
+      const updatedServices = (prev.services || []).filter((s: any) => s.id !== serviceId);
+      const updatedServiceIds = (prev.serviceIds || []).filter((id: string) => id !== serviceId);
+
+      const consultFee = prev.isUpfront ? (prev.doctorFee || 0) : 0;
+      const testsTotal = (prev.tests || []).reduce((sum: number, t: any) => sum + (prev.customLabPrices?.[t.id] ?? t.price ?? 0), 0);
+      const servicesTotal = updatedServices.reduce((sum: number, s: any) => sum + (prev.customServicePrices?.[s.id] ?? s.price ?? 0), 0);
+      const newExpectedTotal = consultFee + testsTotal + servicesTotal;
+
+      if (!prev.doctorId && (prev.tests || []).length === 0 && updatedServices.length === 0) {
+        return null;
+      }
+
+      return {
+        ...prev,
+        services: updatedServices,
+        serviceIds: updatedServiceIds,
+        expectedTotal: newExpectedTotal,
+      };
+    });
+    toast.success("Extra service removed from checkout.");
+  };
+
+  const handleRemoveAppointmentLineItem = async (lineItemId: string) => {
+    if (!pendingAppointmentPayload) return;
+
+    if (pendingAppointmentPayload.invoice?.id) {
+      try {
+        await apiFetch(`${process.env.NEXT_PUBLIC_API_URL}/billing/invoices/${pendingAppointmentPayload.invoice.id}/items/${lineItemId}`, {
+          method: "DELETE"
+        });
+      } catch (e) {
+        console.warn("Could not delete from backend draft invoice:", e);
+      }
+    }
+
+    setPendingAppointmentPayload((prev: any) => {
+      if (!prev) return null;
+      const remainingItems = (prev.invoice?.lineItems || []).filter((li: any) => li.id !== lineItemId);
+      const newSubtotal = remainingItems.reduce((acc: number, item: any) => acc + (Number(item.total) || 0), 0);
+      const newTotal = Math.max(0, newSubtotal - (prev.invoice?.discountAmount || 0));
+
+      return {
+        ...prev,
+        invoice: prev.invoice ? {
+          ...prev.invoice,
+          lineItems: remainingItems,
+          subtotal: newSubtotal,
+          totalAmount: newTotal,
+        } : prev.invoice
+      };
+    });
+    toast.success("Item removed from checkout.");
+  };
+
   const addToCart = (med: Medicine) => {
     setCart(prev => {
       const exists = prev.find(i => i.id === med.id);
@@ -714,6 +812,11 @@ export function POSPane() {
     setDiscountType("NONE");
     setCustomDiscountValue("");
     setDiscountReason("");
+    if (!_cancelled) {
+      setPosPatientName("");
+      setPosPatientPhone("");
+      setPosPatientAge("");
+    }
     updateState({
       ...state,
       checkout: { method: null, status: "IDLE" }
@@ -733,6 +836,9 @@ export function POSPane() {
     setCart([]);
     setPendingAppointmentPayload(null);
     setPendingTokenPayload(null);
+    setPosPatientName("");
+    setPosPatientPhone("");
+    setPosPatientAge("");
     toast.info("Prescription cancelled. Cart cleared.");
   };
 
@@ -740,6 +846,15 @@ export function POSPane() {
     if (cart.length === 0 && !pendingTokenPayload && !pendingAppointmentPayload) {
       toast.error("Cart is empty.");
       return;
+    }
+    if (pendingTokenPayload) {
+      if (pendingTokenPayload.patientName && !posPatientName) setPosPatientName(pendingTokenPayload.patientName);
+      if (pendingTokenPayload.patientPhone && !posPatientPhone) setPosPatientPhone(pendingTokenPayload.patientPhone);
+      if (pendingTokenPayload.ageFallback && !posPatientAge) setPosPatientAge(String(pendingTokenPayload.ageFallback));
+    } else if (pendingAppointmentPayload) {
+      if (pendingAppointmentPayload.patientName && !posPatientName) setPosPatientName(pendingAppointmentPayload.patientName);
+      if (pendingAppointmentPayload.patientPhone && !posPatientPhone) setPosPatientPhone(pendingAppointmentPayload.patientPhone);
+      if (pendingAppointmentPayload.patientAge && !posPatientAge) setPosPatientAge(String(pendingAppointmentPayload.patientAge));
     }
     setIsCheckoutOpen(true);
   };
@@ -764,6 +879,14 @@ export function POSPane() {
               Cancel Rx
             </Button>
           )}
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setIsCashoutOpen(true)}
+            className="border-amber-500 text-amber-700 hover:bg-amber-50 dark:hover:bg-amber-950 font-semibold"
+          >
+            <Banknote className="w-4 h-4 mr-1 text-amber-600" /> Cashout
+          </Button>
           <POSHistoryModal />
           <Button variant="outline" size="sm" onClick={() => hardwareService.openCustomerDisplayWindow('/customer-display')}>
             Open Display
@@ -919,13 +1042,18 @@ export function POSPane() {
                     <div className="flex items-center justify-end gap-1">
                       <Input
                         id={`qty-input-${item.id}`}
+                        data-testid={`qty-input-${item.id}`}
                         type="number"
+                        min={1}
                         value={item.qty}
                         className={cn(
                           "w-16 h-8 text-right bg-background border-border text-foreground",
                           isInsufficient && "border-red-500 focus-visible:ring-red-500 text-red-600 font-bold"
                         )}
-                        onChange={(e) => handleQtyChange(item.id, parseInt(e.target.value) || 1)}
+                        onChange={(e) => {
+                          const val = parseInt(e.target.value, 10);
+                          handleQtyChange(item.id, isNaN(val) ? 1 : Math.max(1, val));
+                        }}
                         onFocus={(e) => e.target.select()}
                       />
                       {item.unit && (
@@ -939,6 +1067,8 @@ export function POSPane() {
                   <TableCell className="text-right font-medium">LKR {(item.price * item.qty).toFixed(2)}</TableCell>
                   <TableCell>
                     <Button
+                      id={`btn-remove-cart-${item.id}`}
+                      data-testid={`btn-remove-cart-${item.id}`}
                       variant="ghost"
                       size="icon"
                       className="h-8 w-8 text-red-500 hover:text-red-400 hover:bg-red-500/10"
@@ -971,7 +1101,11 @@ export function POSPane() {
                     <TableCell className="text-right font-medium">
                       {pendingTokenPayload.isUpfront ? `LKR ${(pendingTokenPayload.doctorFee || 0).toFixed(2)}` : "LKR 0.00"}
                     </TableCell>
-                    <TableCell></TableCell>
+                    <TableCell className="text-right">
+                      <Badge variant="outline" className="text-[10px] text-muted-foreground border-border inline-flex items-center gap-1 font-normal py-0.5">
+                        <Lock className="w-2.5 h-2.5" /> Doctor Fee (Locked)
+                      </Badge>
+                    </TableCell>
                   </TableRow>
                 )}
 
@@ -984,7 +1118,19 @@ export function POSPane() {
                     <TableCell className="text-right">1</TableCell>
                     <TableCell className="text-right">LKR {test.price.toFixed(2)}</TableCell>
                     <TableCell className="text-right font-medium">LKR {test.price.toFixed(2)}</TableCell>
-                    <TableCell></TableCell>
+                    <TableCell className="text-right">
+                      <Button
+                        id={`btn-remove-token-test-${test.id}`}
+                        data-testid={`btn-remove-token-test-${test.id}`}
+                        variant="ghost"
+                        size="icon"
+                        className="h-8 w-8 text-red-500 hover:text-red-400 hover:bg-red-500/10"
+                        onClick={() => handleRemoveTokenTest(test.id)}
+                        title="Remove Lab Test"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </Button>
+                    </TableCell>
                   </TableRow>
                 ))}
 
@@ -997,7 +1143,19 @@ export function POSPane() {
                     <TableCell className="text-right">1</TableCell>
                     <TableCell className="text-right">LKR {svc.price.toFixed(2)}</TableCell>
                     <TableCell className="text-right font-medium">LKR {svc.price.toFixed(2)}</TableCell>
-                    <TableCell></TableCell>
+                    <TableCell className="text-right">
+                      <Button
+                        id={`btn-remove-token-service-${svc.id}`}
+                        data-testid={`btn-remove-token-service-${svc.id}`}
+                        variant="ghost"
+                        size="icon"
+                        className="h-8 w-8 text-red-500 hover:text-red-400 hover:bg-red-500/10"
+                        onClick={() => handleRemoveTokenService(svc.id)}
+                        title="Remove Extra Service"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </Button>
+                    </TableCell>
                   </TableRow>
                 ))}
 
@@ -1045,7 +1203,25 @@ export function POSPane() {
                         <TableCell className="text-right">{li.quantity}</TableCell>
                         <TableCell className="text-right">LKR {li.unitPrice.toFixed(2)}</TableCell>
                         <TableCell className="text-right font-medium">LKR {li.total.toFixed(2)}</TableCell>
-                        <TableCell></TableCell>
+                        <TableCell className="text-right">
+                          {li.department === "CONSULTATION" ? (
+                            <Badge variant="outline" className="text-[10px] text-muted-foreground border-border inline-flex items-center gap-1 font-normal py-0.5">
+                              <Lock className="w-2.5 h-2.5" /> Doctor Fee (Locked)
+                            </Badge>
+                          ) : (
+                            <Button
+                              id={`btn-remove-invoice-item-${li.id}`}
+                              data-testid={`btn-remove-invoice-item-${li.id}`}
+                              variant="ghost"
+                              size="icon"
+                              className="h-8 w-8 text-red-500 hover:text-red-400 hover:bg-red-500/10"
+                              onClick={() => handleRemoveAppointmentLineItem(li.id)}
+                              title="Remove Item from Checkout"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </Button>
+                          )}
+                        </TableCell>
                       </TableRow>
                     );
                   })}
@@ -1078,7 +1254,11 @@ export function POSPane() {
                       <TableCell className="text-right font-medium">
                         {isPaid ? "PAID" : (!isUpfront ? "LKR 0.00" : `LKR ${fee.toFixed(2)}`)}
                       </TableCell>
-                      <TableCell></TableCell>
+                      <TableCell className="text-right">
+                        <Badge variant="outline" className="text-[10px] text-muted-foreground border-border inline-flex items-center gap-1 font-normal py-0.5">
+                          <Lock className="w-2.5 h-2.5" /> Doctor Fee (Locked)
+                        </Badge>
+                      </TableCell>
                     </TableRow>
                   );
                 })}
@@ -1100,7 +1280,11 @@ export function POSPane() {
                     <TableCell className="text-right font-medium">
                       {pendingAppointmentPayload.consultationPaid ? "PAID" : (!isAppointmentConsultUpfront ? "LKR 0.00" : `LKR ${(pendingAppointmentPayload.fee || 2500).toFixed(2)}`)}
                     </TableCell>
-                    <TableCell></TableCell>
+                    <TableCell className="text-right">
+                      <Badge variant="outline" className="text-[10px] text-muted-foreground border-border inline-flex items-center gap-1 font-normal py-0.5">
+                        <Lock className="w-2.5 h-2.5" /> Doctor Fee (Locked)
+                      </Badge>
+                    </TableCell>
                   </TableRow>
                 )}
                 <TableRow className="border-border">
@@ -1194,6 +1378,8 @@ export function POSPane() {
         )}
 
         <Button
+          id="btn-open-pos-checkout"
+          data-testid="btn-open-pos-checkout"
           className={cn(
             "w-full h-12 text-lg",
             hasInsufficientStock && "opacity-60 cursor-not-allowed bg-muted text-muted-foreground hover:bg-muted"
@@ -1299,10 +1485,63 @@ export function POSPane() {
                 <div className="text-3xl font-bold text-primary">LKR {total.toFixed(2)}</div>
               </div>
 
+              {/* Mandatory Patient Details Section */}
+              <div className="space-y-2.5 bg-muted/40 p-3.5 rounded-lg border border-border">
+                <div className="flex items-center justify-between">
+                  <label className="text-xs font-bold text-foreground flex items-center gap-1.5 uppercase tracking-wider">
+                    <User className="w-3.5 h-3.5 text-primary" /> Patient Details <span className="text-red-500 font-bold">*</span>
+                  </label>
+                  <span className="text-[10px] text-muted-foreground font-medium">Required for checkout</span>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                  <div className="space-y-1">
+                    <label className="text-[11px] font-medium text-foreground block">
+                      Full Name <span className="text-red-500">*</span>
+                    </label>
+                    <Input
+                      id="pos-patient-name"
+                      placeholder="e.g. Kamal Perera"
+                      value={posPatientName}
+                      onChange={(e) => setPosPatientName(e.target.value)}
+                      className={cn("h-8 text-xs bg-background", !posPatientName.trim() && "border-amber-500/50")}
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-[11px] font-medium text-foreground block">
+                      Phone Number <span className="text-red-500">*</span>
+                    </label>
+                    <Input
+                      id="pos-patient-phone"
+                      placeholder="e.g. 0771234567"
+                      value={posPatientPhone}
+                      onChange={(e) => setPosPatientPhone(e.target.value)}
+                      className={cn("h-8 text-xs bg-background", !posPatientPhone.trim() && "border-amber-500/50")}
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-[11px] font-medium text-foreground block">
+                      Age <span className="text-red-500">*</span>
+                    </label>
+                    <Input
+                      id="pos-patient-age"
+                      type="number"
+                      placeholder="e.g. 35"
+                      min="1"
+                      max="130"
+                      value={posPatientAge}
+                      onChange={(e) => setPosPatientAge(e.target.value)}
+                      className={cn("h-8 text-xs bg-background", (!posPatientAge || parseInt(posPatientAge, 10) <= 0) && "border-amber-500/50")}
+                    />
+                  </div>
+                </div>
+              </div>
+
               <div className="space-y-3">
                 <label className="text-sm font-medium">Payment Method</label>
                 <div className="grid grid-cols-2 gap-3">
                   <Button
+                    id="btn-pay-cash"
+                    data-testid="btn-pay-cash"
                     variant={paymentMethod === "CASH" ? "default" : "outline"}
                     className="h-14 flex flex-col gap-1"
                     onClick={() => handlePaymentMethodSelect("CASH")}
@@ -1310,6 +1549,8 @@ export function POSPane() {
                     <Banknote className="w-5 h-5" /> Cash
                   </Button>
                   <Button
+                    id="btn-pay-card"
+                    data-testid="btn-pay-card"
                     variant={paymentMethod === "CARD" ? "default" : "outline"}
                     className="h-14 flex flex-col gap-1"
                     onClick={() => handlePaymentMethodSelect("CARD")}
@@ -1317,6 +1558,8 @@ export function POSPane() {
                     <CreditCard className="w-5 h-5" /> Card
                   </Button>
                   <Button
+                    id="btn-pay-bank"
+                    data-testid="btn-pay-bank"
                     variant={paymentMethod === "BANK" ? "default" : "outline"}
                     className="h-14 flex flex-col gap-1"
                     onClick={() => handlePaymentMethodSelect("BANK")}
@@ -1363,13 +1606,38 @@ export function POSPane() {
 
 
               <Button 
+                id="btn-complete-payment"
                 className="w-full h-12 text-lg" 
-                disabled={(total > 0 && !paymentMethod) || (Boolean(receivedAmountInput) && parseFloat(receivedAmountInput) < total)}
+                disabled={
+                  (total > 0 && !paymentMethod) || 
+                  (Boolean(receivedAmountInput) && parseFloat(receivedAmountInput) < total) ||
+                  !posPatientName.trim() ||
+                  !posPatientPhone.trim() ||
+                  !posPatientAge ||
+                  parseInt(posPatientAge, 10) <= 0
+                }
                 isLoading={isProcessing || isCardProcessing}
                 loadingText="Processing..."
                 onClick={async () => {
                   if (isProcessing) return;
                   setIsProcessing(true);
+
+                  if (!posPatientName || !posPatientName.trim()) {
+                    toast.error("Patient Name is required.");
+                    setIsProcessing(false);
+                    return;
+                  }
+                  if (!posPatientPhone || !posPatientPhone.trim()) {
+                    toast.error("Patient Phone Number is required.");
+                    setIsProcessing(false);
+                    return;
+                  }
+                  const parsedAge = parseInt(posPatientAge, 10);
+                  if (isNaN(parsedAge) || parsedAge <= 0 || parsedAge > 130) {
+                    toast.error("Valid Patient Age (1-130) is required.");
+                    setIsProcessing(false);
+                    return;
+                  }
 
                   if (total > 0 && !paymentMethod) {
                      toast.error("Please select a payment method.");
@@ -1427,6 +1695,9 @@ export function POSPane() {
                         headers: { "Content-Type": "application/json" },
                         body: JSON.stringify({ 
                           ...pendingTokenPayload, 
+                          patientName: posPatientName.trim() || pendingTokenPayload.patientName,
+                          patientPhone: posPatientPhone.trim() || pendingTokenPayload.patientPhone,
+                          ageFallback: parseInt(posPatientAge, 10) || pendingTokenPayload.ageFallback,
                           paymentMethod: activePaymentMethod,
                           discount: discountPayload
                         })
@@ -1652,7 +1923,9 @@ export function POSPane() {
                       bookingReference: pendingAppointmentPayload?.bookingReference || pendingTokenPayload?.refNo,
                       refNo: pendingAppointmentPayload?.bookingReference || pendingTokenPayload?.refNo,
                       date: new Date(),
-                      patientName: pendingAppointmentPayload?.patientName || pendingTokenPayload?.patientName || "Walk-in Patient",
+                      patientName: posPatientName.trim() || pendingAppointmentPayload?.patientName || pendingTokenPayload?.patientName || "Walk-in Patient",
+                      patientPhone: posPatientPhone.trim() || pendingAppointmentPayload?.patientPhone || pendingTokenPayload?.patientPhone,
+                      patientAge: parseInt(posPatientAge, 10) || pendingAppointmentPayload?.patientAge || pendingTokenPayload?.ageFallback,
                       doctorName: pendingAppointmentPayload?.doctorName || pendingTokenPayload?.doctorName,
                       items: combinedItems,
                       subtotal: subtotal,
@@ -1754,6 +2027,11 @@ export function POSPane() {
         tokens={tokenReceiptData}
         receiptData={receiptData}
         cashierName={user?.fullName || "Unknown"}
+      />
+
+      <CashoutModal
+        isOpen={isCashoutOpen}
+        onClose={() => setIsCashoutOpen(false)}
       />
     </div>
   );
