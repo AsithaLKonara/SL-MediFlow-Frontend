@@ -14,6 +14,8 @@ export type CartItem = {
   instructions?: string;
   unit?: string;
   packSize?: number;
+  department?: string;
+  isNewAddition?: boolean;
 };
 
 export type SyncState = {

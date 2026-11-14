@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { ShoppingCart, ScanLine, CreditCard, Trash2, Banknote, QrCode, Building, Wallet, Loader2, AlertTriangle, User, Lock } from "lucide-react";
+import { ShoppingCart, ScanLine, CreditCard, Trash2, Banknote, QrCode, Building, Wallet, Loader2, AlertTriangle, User, Lock, FlaskConical, Activity, Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useCartSync, useRxToPOS, CartItem } from "../hooks/useCartSync";
 import { useBarcodeScanner } from "@/hooks/useBarcodeScanner";
@@ -22,6 +22,7 @@ import { CheckCircle2, Printer } from "lucide-react";
 import { useAuth } from "@/components/providers/AuthProvider";
 import { POSHistoryModal } from "./POSHistoryModal";
 import { CashoutModal } from "./CashoutModal";
+import POSAddServicesModal from "./POSAddServicesModal";
 import { calculateDispenseQuantity, calculateStockUnits } from "@/lib/prescriptionUtils";
 import { useCallback } from "react";
 import { openCashDrawer } from "@/lib/cashDrawer";
@@ -66,6 +67,34 @@ export function POSPane() {
   const [posPatientAge, setPosPatientAge] = useState<string>("");
   const [isProcessing, setIsProcessing] = useState(false);
   const [isCashoutOpen, setIsCashoutOpen] = useState(false);
+  const [addServiceModalType, setAddServiceModalType] = useState<"LAB" | "EXTRA_SERVICE" | null>(null);
+
+  const handleAddServiceToCart = (item: {
+    id: string;
+    name: string;
+    price: number;
+    department: "LAB" | "EXTRA_SERVICE";
+    code?: string;
+    category?: string;
+  }) => {
+    setCart((prev) => {
+      const existing = prev.find((i) => i.id === item.id);
+      if (existing) {
+        return prev.map((i) => (i.id === item.id ? { ...i, qty: i.qty + 1 } : i));
+      }
+      return [
+        ...prev,
+        {
+          id: item.id,
+          name: item.name,
+          qty: 1,
+          price: item.price,
+          department: item.department,
+          isNewAddition: true,
+        },
+      ];
+    });
+  };
   const [receiptData, setReceiptData] = useState<any>(null);
   const [tokenReceiptData, setTokenReceiptData] = useState<any>(null);
   const [receivedAmountInput, setReceivedAmountInput] = useState<string>("");
@@ -331,6 +360,9 @@ export function POSPane() {
   const total = Math.max(0, Math.round((subtotal - discountAmount) * 100) / 100);
 
   const getCartItemStock = useCallback((item: CartItem) => {
+    if (item.department === "LAB" || item.department === "EXTRA_SERVICE") {
+      return { available: 9999, isInsufficient: false, isOutOfStock: false };
+    }
     const med = availableMedicines.find(
       (m) => m.id === item.id || m.name.toLowerCase() === item.name.toLowerCase()
     );
@@ -967,6 +999,40 @@ export function POSPane() {
         )}
       </div>
 
+      {/* Quick Add Extra Services & Lab Tests Toolbar */}
+      <div className="flex items-center justify-between gap-2 shrink-0 bg-muted/40 p-2 rounded-lg border border-border/60">
+        <div className="flex items-center gap-2">
+          <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider">Quick Add:</span>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setAddServiceModalType("LAB")}
+            data-testid="pos-add-lab-test-btn"
+            className="h-7 text-xs font-bold gap-1.5 border-blue-500/30 text-blue-600 hover:bg-blue-500/10 shadow-xs"
+          >
+            <FlaskConical className="w-3.5 h-3.5" />
+            + Add Lab Test
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setAddServiceModalType("EXTRA_SERVICE")}
+            data-testid="pos-add-extra-service-btn"
+            className="h-7 text-xs font-bold gap-1.5 border-purple-500/30 text-purple-600 hover:bg-purple-500/10 shadow-xs"
+          >
+            <Activity className="w-3.5 h-3.5" />
+            + Add Extra Service
+          </Button>
+        </div>
+        {pendingAppointmentPayload && (
+          <Badge variant="outline" className="text-xs font-mono font-bold bg-primary/10 text-primary border-primary/20">
+            Visit #{pendingAppointmentPayload.bookingReference || pendingAppointmentPayload.tokenNumber}
+          </Badge>
+        )}
+      </div>
+
       {/* Cart Table */}
       <div className="flex-1 min-h-0 bg-card border border-border rounded-lg overflow-auto">
         <Table>
@@ -997,6 +1063,16 @@ export function POSPane() {
                       <span className={cn(isInsufficient && "text-red-700 dark:text-red-400 font-bold")}>
                         {item.name}
                       </span>
+                      {item.department === "LAB" && (
+                        <Badge variant="outline" className="text-[10px] font-bold text-blue-600 bg-blue-500/10 border-blue-500/20" data-testid={`badge-lab-${item.id}`}>
+                          Lab Test
+                        </Badge>
+                      )}
+                      {item.department === "EXTRA_SERVICE" && (
+                        <Badge variant="outline" className="text-[10px] font-bold text-purple-600 bg-purple-500/10 border-purple-500/20" data-testid={`badge-svc-${item.id}`}>
+                          Extra Service
+                        </Badge>
+                      )}
                       {isInsufficient && (
                         <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-red-500/20 text-red-600 dark:text-red-400 border border-red-500/30">
                           {stockInfo.isOutOfStock ? "Out of Stock" : "Insufficient Stock"}
@@ -1732,6 +1808,9 @@ export function POSPane() {
 
                     // 1.5 Checkout Appointment if payload exists
                     if (pendingAppointmentPayload && pendingAppointmentPayload.isAppointmentCheckout) {
+                      const addedLabTestIds = cart.filter((i) => i.department === "LAB" && i.isNewAddition).map((i) => i.id);
+                      const addedExtraServiceIds = cart.filter((i) => i.department === "EXTRA_SERVICE" && i.isNewAddition).map((i) => i.id);
+
                       const resAppt = await apiFetch(`${process.env.NEXT_PUBLIC_API_URL}/reception/checkout-appointment`, {
                         method: "POST",
                         headers: { "Content-Type": "application/json" },
@@ -1740,7 +1819,9 @@ export function POSPane() {
                           fee: pendingAppointmentPayload.consultationPaid ? 0 : (pendingAppointmentPayload.fee || 0),
                           isUpfront: isAppointmentConsultUpfront,
                           paymentMethod: activePaymentMethod,
-                          discount: discountPayload
+                          discount: discountPayload,
+                          addedLabTestIds,
+                          addedExtraServiceIds
                         })
                       });
                       if (resAppt.ok) {
@@ -1847,6 +1928,9 @@ export function POSPane() {
                       !hasConsultInInv &&
                       pendingAppointmentPayload.appointmentId
                     ) {
+                      const addedLabTestIds = cart.filter((i) => i.department === "LAB" && i.isNewAddition).map((i) => i.id);
+                      const addedExtraServiceIds = cart.filter((i) => i.department === "EXTRA_SERVICE" && i.isNewAddition).map((i) => i.id);
+
                       const resAppt = await apiFetch(`${process.env.NEXT_PUBLIC_API_URL}/reception/checkout-appointment`, {
                         method: "POST",
                         headers: { "Content-Type": "application/json" },
@@ -1855,7 +1939,9 @@ export function POSPane() {
                           fee: pendingAppointmentPayload.consultationPaid ? 0 : (pendingAppointmentPayload.fee || 2500),
                           isUpfront: isAppointmentConsultUpfront,
                           paymentMethod: activePaymentMethod,
-                          discount: discountPayload
+                          discount: discountPayload,
+                          addedLabTestIds,
+                          addedExtraServiceIds
                         })
                       });
                       if (resAppt.ok) {
@@ -1886,13 +1972,29 @@ export function POSPane() {
                       }
                     }
 
+                    // Add any added extra services / lab tests from cart to combinedItems for printing
+                    const nonMedicineCartItems = cart.filter(i => i.department === "LAB" || i.department === "EXTRA_SERVICE");
+                    nonMedicineCartItems.forEach(item => {
+                      if (!combinedItems.some(ci => ci.name.includes(item.name))) {
+                        combinedItems.push({
+                          name: item.department === "LAB" ? `Lab Test: ${item.name}` : `Service: ${item.name}`,
+                          qty: item.qty,
+                          price: item.price,
+                          total: item.price * item.qty,
+                          department: item.department || "EXTRA_SERVICE",
+                          isMedicine: false
+                        });
+                      }
+                    });
+
                     let receiptId = tokenResultTokens?.[0]?.refNo || pendingAppointmentPayload?.bookingReference || createdInvoiceId || `TXN-${Date.now()}`;
-                    if (cart.length > 0) {
+                    const medicineCartItems = cart.filter(i => !i.department || i.department === "PHARMACY");
+                    if (medicineCartItems.length > 0) {
                       const res = await apiFetch(`${process.env.NEXT_PUBLIC_API_URL}/pharmacy/sell`, {
                         method: "POST",
                         headers: { "Content-Type": "application/json" },
                         body: JSON.stringify({ 
-                          items: cart, 
+                          items: medicineCartItems, 
                           paymentMethod: activePaymentMethod,
                           prescriptionId: activePrescriptionId,
                           patientId: activePatientId,
@@ -2032,6 +2134,14 @@ export function POSPane() {
       <CashoutModal
         isOpen={isCashoutOpen}
         onClose={() => setIsCashoutOpen(false)}
+      />
+
+      <POSAddServicesModal
+        isOpen={addServiceModalType !== null}
+        onClose={() => setAddServiceModalType(null)}
+        type={addServiceModalType}
+        onSelect={handleAddServiceToCart}
+        alreadyAddedIds={new Set(cart.map((i) => i.id))}
       />
     </div>
   );
