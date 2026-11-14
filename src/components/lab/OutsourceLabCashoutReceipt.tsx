@@ -183,3 +183,4 @@ export const OutsourceLabCashoutReceipt = React.forwardRef<
 });
 
 OutsourceLabCashoutReceipt.displayName = "OutsourceLabCashoutReceipt";
+
