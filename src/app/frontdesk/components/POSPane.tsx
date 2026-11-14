@@ -820,6 +820,9 @@ export function POSPane() {
 
   const handlePaymentMethodSelect = (method: "CASH" | "CARD" | "BANK" | "QR") => {
     setPaymentMethod(method);
+    if ((method === "CASH" || method === "BANK") && (!receivedAmountInput || parseFloat(receivedAmountInput) <= 0)) {
+      setReceivedAmountInput(total > 0 ? total.toString() : "");
+    }
     if (method === "QR") {
       updateState({
         ...state,
@@ -879,15 +882,7 @@ export function POSPane() {
       toast.error("Cart is empty.");
       return;
     }
-    if (pendingTokenPayload) {
-      if (pendingTokenPayload.patientName && !posPatientName) setPosPatientName(pendingTokenPayload.patientName);
-      if (pendingTokenPayload.patientPhone && !posPatientPhone) setPosPatientPhone(pendingTokenPayload.patientPhone);
-      if (pendingTokenPayload.ageFallback && !posPatientAge) setPosPatientAge(String(pendingTokenPayload.ageFallback));
-    } else if (pendingAppointmentPayload) {
-      if (pendingAppointmentPayload.patientName && !posPatientName) setPosPatientName(pendingAppointmentPayload.patientName);
-      if (pendingAppointmentPayload.patientPhone && !posPatientPhone) setPosPatientPhone(pendingAppointmentPayload.patientPhone);
-      if (pendingAppointmentPayload.patientAge && !posPatientAge) setPosPatientAge(String(pendingAppointmentPayload.patientAge));
-    }
+    setReceivedAmountInput(total > 0 ? total.toString() : "");
     setIsCheckoutOpen(true);
   };
 
@@ -1561,57 +1556,6 @@ export function POSPane() {
                 <div className="text-3xl font-bold text-primary">LKR {total.toFixed(2)}</div>
               </div>
 
-              {/* Mandatory Patient Details Section */}
-              <div className="space-y-2.5 bg-muted/40 p-3.5 rounded-lg border border-border">
-                <div className="flex items-center justify-between">
-                  <label className="text-xs font-bold text-foreground flex items-center gap-1.5 uppercase tracking-wider">
-                    <User className="w-3.5 h-3.5 text-primary" /> Patient Details <span className="text-red-500 font-bold">*</span>
-                  </label>
-                  <span className="text-[10px] text-muted-foreground font-medium">Required for checkout</span>
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                  <div className="space-y-1">
-                    <label className="text-[11px] font-medium text-foreground block">
-                      Full Name <span className="text-red-500">*</span>
-                    </label>
-                    <Input
-                      id="pos-patient-name"
-                      placeholder="e.g. Kamal Perera"
-                      value={posPatientName}
-                      onChange={(e) => setPosPatientName(e.target.value)}
-                      className={cn("h-8 text-xs bg-background", !posPatientName.trim() && "border-amber-500/50")}
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <label className="text-[11px] font-medium text-foreground block">
-                      Phone Number <span className="text-red-500">*</span>
-                    </label>
-                    <Input
-                      id="pos-patient-phone"
-                      placeholder="e.g. 0771234567"
-                      value={posPatientPhone}
-                      onChange={(e) => setPosPatientPhone(e.target.value)}
-                      className={cn("h-8 text-xs bg-background", !posPatientPhone.trim() && "border-amber-500/50")}
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <label className="text-[11px] font-medium text-foreground block">
-                      Age <span className="text-red-500">*</span>
-                    </label>
-                    <Input
-                      id="pos-patient-age"
-                      type="number"
-                      placeholder="e.g. 35"
-                      min="1"
-                      max="130"
-                      value={posPatientAge}
-                      onChange={(e) => setPosPatientAge(e.target.value)}
-                      className={cn("h-8 text-xs bg-background", (!posPatientAge || parseInt(posPatientAge, 10) <= 0) && "border-amber-500/50")}
-                    />
-                  </div>
-                </div>
-              </div>
-
               <div className="space-y-3">
                 <label className="text-sm font-medium">Payment Method</label>
                 <div className="grid grid-cols-2 gap-3">
@@ -1686,34 +1630,13 @@ export function POSPane() {
                 className="w-full h-12 text-lg" 
                 disabled={
                   (total > 0 && !paymentMethod) || 
-                  (Boolean(receivedAmountInput) && parseFloat(receivedAmountInput) < total) ||
-                  !posPatientName.trim() ||
-                  !posPatientPhone.trim() ||
-                  !posPatientAge ||
-                  parseInt(posPatientAge, 10) <= 0
+                  (Boolean(receivedAmountInput) && parseFloat(receivedAmountInput) < total)
                 }
                 isLoading={isProcessing || isCardProcessing}
                 loadingText="Processing..."
                 onClick={async () => {
                   if (isProcessing) return;
                   setIsProcessing(true);
-
-                  if (!posPatientName || !posPatientName.trim()) {
-                    toast.error("Patient Name is required.");
-                    setIsProcessing(false);
-                    return;
-                  }
-                  if (!posPatientPhone || !posPatientPhone.trim()) {
-                    toast.error("Patient Phone Number is required.");
-                    setIsProcessing(false);
-                    return;
-                  }
-                  const parsedAge = parseInt(posPatientAge, 10);
-                  if (isNaN(parsedAge) || parsedAge <= 0 || parsedAge > 130) {
-                    toast.error("Valid Patient Age (1-130) is required.");
-                    setIsProcessing(false);
-                    return;
-                  }
 
                   if (total > 0 && !paymentMethod) {
                      toast.error("Please select a payment method.");
@@ -2027,7 +1950,7 @@ export function POSPane() {
                       date: new Date(),
                       patientName: posPatientName.trim() || pendingAppointmentPayload?.patientName || pendingTokenPayload?.patientName || "Walk-in Patient",
                       patientPhone: posPatientPhone.trim() || pendingAppointmentPayload?.patientPhone || pendingTokenPayload?.patientPhone,
-                      patientAge: parseInt(posPatientAge, 10) || pendingAppointmentPayload?.patientAge || pendingTokenPayload?.ageFallback,
+                      patientAge: (posPatientAge ? parseInt(posPatientAge, 10) : undefined) || pendingAppointmentPayload?.patientAge || pendingTokenPayload?.ageFallback,
                       doctorName: pendingAppointmentPayload?.doctorName || pendingTokenPayload?.doctorName,
                       items: combinedItems,
                       subtotal: subtotal,
