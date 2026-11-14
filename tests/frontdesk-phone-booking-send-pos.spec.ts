@@ -147,12 +147,31 @@ test.describe('Frontdesk Phone Booking - Send to POS Button & Checkout Flow', ()
         })
       });
     });
+
+    // Mock appointment checkout
+    await page.route('**/api/reception/checkout-appointment', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          success: true,
+          data: {
+            appointment: mockPhoneBookings[0],
+            tokenNumber: '101',
+            invoice: {
+              id: 'inv-phone-001',
+              totalAmount: 1500,
+              lineItems: []
+            }
+          }
+        })
+      });
+    });
   });
 
   test('Send to POS button appears at top and bottom of phone booking popup and loads checkout into POS', async ({ page }) => {
     // Navigate to frontdesk workspace
-    await page.goto('/frontdesk/workspace');
-    await page.waitForLoadState('networkidle');
+    await page.goto('/frontdesk/workspace', { waitUntil: 'domcontentloaded' });
 
     // 1. Switch to the Booking tab
     const bookingTab = page.locator('[data-testid="tab-booking"]');
@@ -214,8 +233,7 @@ test.describe('Frontdesk Phone Booking - Send to POS Button & Checkout Flow', ()
   });
 
   test('Send to POS button at sticky bottom also successfully loads appointment into POS', async ({ page }) => {
-    await page.goto('/frontdesk/workspace');
-    await page.waitForLoadState('networkidle');
+    await page.goto('/frontdesk/workspace', { waitUntil: 'domcontentloaded' });
 
     // 1. Switch to Booking tab and open popup
     await page.locator('[data-testid="tab-booking"]').click();
@@ -239,6 +257,53 @@ test.describe('Frontdesk Phone Booking - Send to POS Button & Checkout Flow', ()
     await expect(page.locator('text=Remove Appointment from POS')).toBeVisible({ timeout: 10000 });
     await expect(page.locator('text=Patient: Kamal Silva').first()).toBeVisible();
     await expect(page.locator('text=Dr. Sunil Perera').first()).toBeVisible();
+  });
+
+  test('Checkout modal does not request mandatory customer details and completes checkout cleanly', async ({ page }) => {
+    await page.goto('/frontdesk/workspace', { waitUntil: 'domcontentloaded' });
+
+    // 1. Switch to Booking tab, select booking, send to POS
+    await page.locator('[data-testid="tab-booking"]').click();
+    await page.locator('[data-testid="btn-view-phone-bookings"]').click();
+
+    const dialog = page.locator('[data-slot="dialog-content"]');
+    await expect(dialog).toBeVisible({ timeout: 10000 });
+
+    const bookingCard = page.locator('[data-testid="booking-card-phone-booking-001"]');
+    await bookingCard.click();
+    await page.locator('[data-testid="btn-send-pos-phone-booking"]').click();
+    await expect(dialog).not.toBeVisible({ timeout: 5000 });
+
+    // 2. Open Checkout modal
+    const checkoutBtn = page.locator('[data-testid="btn-open-pos-checkout"]');
+    await expect(checkoutBtn).toBeVisible({ timeout: 10000 });
+    await checkoutBtn.click();
+
+    // 3. Verify Checkout modal is open and shows total amount
+    const checkoutHeader = page.locator('h3:has-text("Checkout")');
+    await expect(checkoutHeader).toBeVisible({ timeout: 5000 });
+    await expect(page.locator('text=LKR 1500.00').first()).toBeVisible();
+
+    // 4. Verify Customer/Patient Details section and inputs are removed from checkout modal
+    await expect(page.locator('text=Patient Details *')).toHaveCount(0);
+    await expect(page.locator('text=Required for checkout')).toHaveCount(0);
+    await expect(page.locator('#pos-patient-name')).toHaveCount(0);
+    await expect(page.locator('#pos-patient-phone')).toHaveCount(0);
+    await expect(page.locator('#pos-patient-age')).toHaveCount(0);
+
+    // 5. Select Cash payment
+    const cashBtn = page.locator('[data-testid="btn-pay-cash"]');
+    await expect(cashBtn).toBeVisible();
+    await cashBtn.click();
+
+    // 6. Complete Payment button is immediately enabled without customer details input
+    const completePaymentBtn = page.locator('#btn-complete-payment');
+    await expect(completePaymentBtn).toBeVisible();
+    await expect(completePaymentBtn).toBeEnabled();
+    await completePaymentBtn.click();
+
+    // 7. Verify payment successfully completed without throwing validation errors
+    await expect(page.locator('text=Payment completed successfully!')).toBeVisible({ timeout: 10000 });
   });
 
 });
