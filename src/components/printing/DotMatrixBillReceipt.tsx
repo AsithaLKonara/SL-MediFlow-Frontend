@@ -108,6 +108,7 @@ export const DotMatrixBillReceipt = React.forwardRef<HTMLDivElement, DotMatrixBi
         <div
           ref={ref}
           id="dot-matrix-bill-receipt"
+          data-testid="dotmatrix-bill-receipt"
           className="w-[290px] mx-auto box-border bg-white text-black px-3.5 pt-1.5 pb-8 font-mono text-xs leading-tight print:w-[290px] print:px-3.5 print:pt-1 print:pb-16"
           style={{ boxSizing: "border-box" }}
         >

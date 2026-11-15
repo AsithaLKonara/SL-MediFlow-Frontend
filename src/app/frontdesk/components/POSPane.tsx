@@ -367,7 +367,7 @@ export function POSPane() {
       (m) => m.id === item.id || m.name.toLowerCase() === item.name.toLowerCase()
     );
     const available = med
-      ? (med.stockBatches?.reduce((sum: number, b: any) => sum + (b.currentQuantity || 0), 0) ?? 0)
+      ? (med.stockBatches?.reduce((sum: number, b: any) => sum + (b.currentQuantity ?? b.quantity ?? 0), 0) ?? 0)
       : ((item as any).stock ?? 0);
     const isOutOfStock = available <= 0;
     const isInsufficient = available < item.qty;
@@ -1711,15 +1711,69 @@ export function POSPane() {
                         if (tokenRes.data.invoice) {
                            createdInvoiceId = tokenRes.data.invoice.id;
                            tokenRes.data.invoice.lineItems.forEach((li: any) => {
-                             combinedItems.push({
-                               name: li.description,
-                               qty: li.quantity,
-                               price: li.unitPrice,
-                               total: li.total,
-                               department: li.department,
-                               isMedicine: li.department === "PHARMACY"
-                             });
+                             if (!combinedItems.some(ci => ci.name === li.description)) {
+                               combinedItems.push({
+                                 name: li.description,
+                                 qty: li.quantity,
+                                 price: li.unitPrice,
+                                 total: li.total,
+                                 department: li.department,
+                                 isMedicine: li.department === "PHARMACY"
+                               });
+                             }
                            });
+                        }
+
+                        // Defensive guarantee: ensure all token consultation, lab, and extra services are included for bill printing
+                        if (pendingTokenPayload.doctorId && pendingTokenPayload.isUpfront) {
+                          const consultName = `Consultation - Dr. ${pendingTokenPayload.doctorName || 'Doctor'}`;
+                          const fee = pendingTokenPayload.doctorFee || 2500;
+                          if (!combinedItems.some(ci => ci.department === "CONSULTATION" || ci.name.includes("Consultation"))) {
+                            combinedItems.push({
+                              name: consultName,
+                              qty: 1,
+                              price: fee,
+                              total: fee,
+                              department: "CONSULTATION",
+                              isMedicine: false
+                            });
+                          }
+                        }
+
+                        if (Array.isArray(pendingTokenPayload.tests)) {
+                          pendingTokenPayload.tests.forEach((t: any) => {
+                            const testPrice = pendingTokenPayload.customLabPrices?.[t.id] !== undefined
+                              ? Number(pendingTokenPayload.customLabPrices[t.id])
+                              : Number(t.price || 0);
+                            if (!combinedItems.some(ci => ci.name === `Lab Test: ${t.name}` || ci.name === t.name)) {
+                              combinedItems.push({
+                                name: `Lab Test: ${t.name}`,
+                                qty: 1,
+                                price: testPrice,
+                                total: testPrice,
+                                department: "LAB",
+                                isMedicine: false
+                              });
+                            }
+                          });
+                        }
+
+                        if (Array.isArray(pendingTokenPayload.services)) {
+                          pendingTokenPayload.services.forEach((s: any) => {
+                            const svcPrice = pendingTokenPayload.customServicePrices?.[s.id] !== undefined
+                              ? Number(pendingTokenPayload.customServicePrices[s.id])
+                              : Number(s.price || 0);
+                            if (!combinedItems.some(ci => ci.name === `Extra Service: ${s.name}` || ci.name === s.name)) {
+                              combinedItems.push({
+                                name: `Extra Service: ${s.name}`,
+                                qty: 1,
+                                price: svcPrice,
+                                total: svcPrice,
+                                department: "EXTRA_SERVICE",
+                                isMedicine: false
+                              });
+                            }
+                          });
                         }
                       } else {
                          const err = await resToken.json();
