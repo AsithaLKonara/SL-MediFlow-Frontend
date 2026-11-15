@@ -64,6 +64,14 @@ test.describe('Frontdesk Phone Booking - Send to POS Button & Checkout Flow', ()
             feeType: 'UPFRONT',
             consultationFee: 1500,
             room: { roomNumber: 'ROOM 01' }
+          },
+          {
+            id: 'doc-002',
+            fullName: 'Dr. Silva',
+            specialty: 'OPD',
+            feeType: 'UPFRONT',
+            consultationFee: 2500,
+            room: { roomNumber: 'ROOM 02' }
           }
         ])
       });
@@ -84,13 +92,72 @@ test.describe('Frontdesk Phone Booking - Send to POS Button & Checkout Flow', ()
 
     // Mock lab catalog & extra services
     await page.route('**/api/lab/catalog', async (route) => {
-      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([]) });
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify([
+          { id: 'lab-001', name: 'Test', price: 1800, sampleType: 'Blood', turnaroundTime: '2 hours' }
+        ])
+      });
     });
     await page.route('**/api/extra-services', async (route) => {
-      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([]) });
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify([
+          { id: 'svc-001', title: 'extra test', price: 1100 }
+        ])
+      });
     });
     await page.route('**/api/prescriptions/pending', async (route) => {
       await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([]) });
+    });
+    await page.route('**/api/pharmacy/medicines**', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          success: true,
+          data: [
+            {
+              id: 'med-001',
+              name: 'Domperidone',
+              brandName: 'Domperidone',
+              retailPrice: 175,
+              unit: 'TAB',
+              stockBatches: [{ id: 'b-01', unitPrice: 175, currentQuantity: 100, quantity: 100 }]
+            }
+          ]
+        })
+      });
+    });
+    await page.route('**/api/pharmacy/sell', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ success: true, invoiceId: 'inv-pharm-01' })
+      });
+    });
+    await page.route('**/api/reception/token', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          success: true,
+          data: {
+            tokens: [{ id: 'tok-002', tokenNumber: '02', department: 'CONSULTATION', doctorName: 'Dr. Silva' }],
+            invoice: {
+              id: '0c3ebf9f-mock',
+              totalAmount: 5400,
+              lineItems: [
+                { description: 'Consultation - Dr. Silva', quantity: 1, unitPrice: 2500, total: 2500, department: 'CONSULTATION' },
+                { description: 'Lab Test: Test', quantity: 1, unitPrice: 1800, total: 1800, department: 'LAB' },
+                { description: 'Extra Service: extra test', quantity: 1, unitPrice: 1100, total: 1100, department: 'EXTRA_SERVICE' }
+              ]
+            }
+          }
+        })
+      });
     });
 
     // Mock phone bookings list
@@ -304,6 +371,93 @@ test.describe('Frontdesk Phone Booking - Send to POS Button & Checkout Flow', ()
 
     // 7. Verify payment successfully completed without throwing validation errors
     await expect(page.locator('text=Payment completed successfully!')).toBeVisible({ timeout: 10000 });
+  });
+
+  test('POS Checkout with Medicine, Doctor Upfront Fee, Lab Test, and Extra Service correctly populates all items in printed bill receipt', async ({ page }) => {
+    await page.goto('/frontdesk/workspace', { waitUntil: 'domcontentloaded' });
+
+    // Wait for POSPane to fully mount and register event listeners
+    await expect(page.locator('text=Cart is empty. Scan an item to begin.')).toBeVisible({ timeout: 10000 });
+
+    // 1. Dispatch token with Doctor Consultation (Upfront), Lab Test, and Extra Service
+    await page.evaluate(() => {
+      window.dispatchEvent(
+        new CustomEvent('frontdesk-rx-pos-event', {
+          detail: {
+            type: 'TOKEN_CHECKOUT',
+            payload: {
+              patientName: 'gihan viraj',
+              patientPhone: '0771234567',
+              patientAge: 28,
+              ageFallback: 28,
+              doctorId: 'doc-002',
+              doctorName: 'Silva',
+              doctorFee: 2500,
+              isUpfront: true,
+              tests: [{ id: 'lab-001', name: 'Test', price: 1800 }],
+              testIds: ['lab-001'],
+              services: [{ id: 'svc-001', name: 'extra test', price: 1100 }],
+              serviceIds: ['svc-001'],
+              expectedTotal: 5400
+            }
+          }
+        })
+      );
+    });
+
+    // 2. Verify all 3 token items are visible in the POS cart
+    await expect(page.locator('text=Consultation - Dr. Silva').first()).toBeVisible({ timeout: 10000 });
+    await expect(page.locator('text=Test').first()).toBeVisible();
+    await expect(page.locator('text=extra test').first()).toBeVisible();
+    await expect(page.locator('text=Remove Token from POS')).toBeVisible();
+
+    // 3. Add Medicine (Domperidone) to cart via search
+    const searchInput = page.locator('input[placeholder*="Scan barcode or search medicine..."]');
+    await searchInput.fill('Domperidone');
+    const medBtn = page.locator('button:has-text("Domperidone")').first();
+    await expect(medBtn).toBeVisible({ timeout: 5000 });
+    await medBtn.click();
+
+    // Set Domperidone quantity to 2
+    const qtyInput = page.locator('#qty-input-med-001');
+    await expect(qtyInput).toBeVisible({ timeout: 5000 });
+    await qtyInput.fill('2');
+    await qtyInput.dispatchEvent('change');
+
+    // 4. Open Checkout modal
+    const checkoutBtn = page.locator('[data-testid="btn-open-pos-checkout"]');
+    await expect(checkoutBtn).toBeVisible({ timeout: 10000 });
+    await checkoutBtn.click();
+
+    // 5. Verify Checkout modal displays total of 5750.00
+    const checkoutHeader = page.locator('h3:has-text("Checkout")');
+    await expect(checkoutHeader).toBeVisible({ timeout: 5000 });
+    await expect(page.locator('text=LKR 5750.00').first()).toBeVisible();
+
+    // 6. Select Cash payment
+    const cashBtn = page.locator('[data-testid="btn-pay-cash"]');
+    await expect(cashBtn).toBeVisible();
+    await cashBtn.click();
+
+    // 7. Complete Payment
+    const completePaymentBtn = page.locator('#btn-complete-payment');
+    await expect(completePaymentBtn).toBeVisible();
+    await expect(completePaymentBtn).toBeEnabled();
+    await completePaymentBtn.click();
+
+    // 8. Verify payment success
+    await expect(page.locator('text=Payment completed successfully!')).toBeVisible({ timeout: 10000 });
+
+    // 9. Verify that the rendered bill receipt includes ALL items: Domperidone, Consultation, Lab Test, Extra Service
+    const billReceipt = page.locator('#dot-matrix-bill-receipt');
+    await expect(billReceipt).toBeAttached();
+
+    const receiptText = await billReceipt.innerText();
+    expect(receiptText).toContain('Domperidone');
+    expect(receiptText).toContain('Consultation - Dr. Silva');
+    expect(receiptText).toContain('Test');
+    expect(receiptText).toContain('extra test');
+    expect(receiptText).toContain('5750.00');
   });
 
 });
