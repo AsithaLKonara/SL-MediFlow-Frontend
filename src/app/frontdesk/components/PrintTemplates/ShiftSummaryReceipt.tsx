@@ -33,7 +33,9 @@ export interface ShiftSummaryData {
   nonCashTotal?: number;
   grossSales: number;
   totalSales?: number;
+  totalDiscounts?: number;
   cashRefundsTotal: number;
+  nonCashRefundsTotal?: number;
   totalRefunds?: number;
   netSales: number;
   todayHospitalTotalSales?: number;
@@ -49,6 +51,10 @@ export interface ShiftSummaryData {
   cashCollected?: number;
   cashRefunds?: number;
   doctorCashDisbursed?: number;
+  doctorBankDisbursed?: number;
+  totalDoctorBankDisbursed?: number;
+  outsourceLabCashDisbursed?: number;
+  generalCashExpenses?: number;
   cashExpenses?: number;
   totalExpenses?: number;
   expectedCash: number;
@@ -216,18 +222,50 @@ export const ShiftSummaryReceipt = forwardRef<HTMLDivElement, ShiftSummaryReceip
               <span>Cash Sales:</span>
               <span>{formatCurrency(summary.systemCashTotal)}</span>
             </div>
-            <div className="flex justify-between">
-              <span>Card / Bank / QR:</span>
-              <span>{formatCurrency(nonCash)}</span>
-            </div>
+            {summary.systemCardTotal > 0 && (
+              <div className="flex justify-between">
+                <span>Card Sales:</span>
+                <span>{formatCurrency(summary.systemCardTotal)}</span>
+              </div>
+            )}
+            {(summary.systemBankTotal ?? 0) > 0 && (
+              <div className="flex justify-between">
+                <span>Bank Transfer:</span>
+                <span>{formatCurrency(summary.systemBankTotal ?? 0)}</span>
+              </div>
+            )}
+            {(summary.systemQrTotal ?? 0) > 0 && (
+              <div className="flex justify-between">
+                <span>QR Sales:</span>
+                <span>{formatCurrency(summary.systemQrTotal ?? 0)}</span>
+              </div>
+            )}
+            {summary.systemCardTotal === 0 && (summary.systemBankTotal ?? 0) === 0 && (summary.systemQrTotal ?? 0) === 0 && nonCash > 0 && (
+              <div className="flex justify-between">
+                <span>Card / Bank / QR:</span>
+                <span>{formatCurrency(nonCash)}</span>
+              </div>
+            )}
             <div className="flex justify-between font-bold border-t border-dotted border-black pt-0.5">
               <span>Gross Shift Sales:</span>
               <span>{formatCurrency(grossSales)}</span>
             </div>
+            {(summary.totalDiscounts ?? 0) > 0 && (
+              <div className="flex justify-between text-gray-700">
+                <span>(-) Total Discounts:</span>
+                <span>-{formatCurrency(summary.totalDiscounts ?? 0)}</span>
+              </div>
+            )}
             {summary.cashRefundsTotal > 0 && (
               <div className="flex justify-between text-gray-700">
                 <span>(-) Cash Refunds:</span>
                 <span>-{formatCurrency(summary.cashRefundsTotal)}</span>
+              </div>
+            )}
+            {(summary.nonCashRefundsTotal ?? 0) > 0 && (
+              <div className="flex justify-between text-gray-700">
+                <span>(-) Non-Cash Refunds:</span>
+                <span>-{formatCurrency(summary.nonCashRefundsTotal ?? 0)}</span>
               </div>
             )}
             <div className="flex justify-between font-black text-[12px] border-t border-black pt-1">
@@ -267,7 +305,19 @@ export const ShiftSummaryReceipt = forwardRef<HTMLDivElement, ShiftSummaryReceip
                 <span>-{formatCurrency(summary.doctorCashDisbursed)}</span>
               </div>
             )}
-            {((summary.cashExpenses ?? summary.totalExpenses) ?? 0) > 0 && (
+            {(summary.outsourceLabCashDisbursed ?? 0) > 0 && (
+              <div className="flex justify-between text-rose-900">
+                <span>(-) Outsource Lab Payments:</span>
+                <span>-{formatCurrency(summary.outsourceLabCashDisbursed ?? 0)}</span>
+              </div>
+            )}
+            {((summary.generalCashExpenses ?? (((summary.cashExpenses ?? summary.totalExpenses) ?? 0) - (summary.outsourceLabCashDisbursed ?? 0)))) > 0 && (
+              <div className="flex justify-between text-rose-900">
+                <span>(-) Expenses / Cashouts:</span>
+                <span>-{formatCurrency(summary.generalCashExpenses ?? (((summary.cashExpenses ?? summary.totalExpenses) ?? 0) - (summary.outsourceLabCashDisbursed ?? 0)))}</span>
+              </div>
+            )}
+            {!(summary.outsourceLabCashDisbursed && summary.outsourceLabCashDisbursed > 0) && !(summary.generalCashExpenses && summary.generalCashExpenses > 0) && ((summary.cashExpenses ?? summary.totalExpenses) ?? 0) > 0 && (
               <div className="flex justify-between text-rose-900">
                 <span>(-) Expenses/Cashout:</span>
                 <span>-{formatCurrency(summary.cashExpenses ?? summary.totalExpenses ?? 0)}</span>
@@ -336,6 +386,18 @@ export const ShiftSummaryReceipt = forwardRef<HTMLDivElement, ShiftSummaryReceip
                     <span>Total Doctor Shares:</span>
                     <span>{formatCurrency(summary.totalDoctorPayments.netDoctorPayment)}</span>
                   </div>
+                  {(summary.doctorCashDisbursed ?? 0) > 0 && (
+                    <div className="flex justify-between text-amber-900">
+                      <span>Total Paid (Cash):</span>
+                      <span>{formatCurrency(summary.doctorCashDisbursed ?? 0)}</span>
+                    </div>
+                  )}
+                  {(summary.doctorBankDisbursed ?? 0) > 0 && (
+                    <div className="flex justify-between text-blue-900">
+                      <span>Total Paid (Bank):</span>
+                      <span>{formatCurrency(summary.doctorBankDisbursed ?? 0)}</span>
+                    </div>
+                  )}
                 </div>
               )}
             </div>

@@ -219,6 +219,24 @@ export function CashierCloseModal({
                   <span className="text-muted-foreground">Total Invoices:</span>
                   <p className="font-semibold">{summary.totalInvoices}</p>
                 </div>
+                {(summary.systemBankTotal ?? 0) > 0 && (
+                  <div>
+                    <span className="text-muted-foreground">Bank Transfer:</span>
+                    <p className="font-semibold text-blue-600">LKR {(summary.systemBankTotal ?? 0).toLocaleString('en-LK', { minimumFractionDigits: 2 })}</p>
+                  </div>
+                )}
+                {(summary.systemQrTotal ?? 0) > 0 && (
+                  <div>
+                    <span className="text-muted-foreground">QR Payments:</span>
+                    <p className="font-semibold text-purple-600">LKR {(summary.systemQrTotal ?? 0).toLocaleString('en-LK', { minimumFractionDigits: 2 })}</p>
+                  </div>
+                )}
+                {(summary.totalDiscounts ?? 0) > 0 && (
+                  <div>
+                    <span className="text-muted-foreground">Discounts Given:</span>
+                    <p className="font-semibold text-amber-600">- LKR {(summary.totalDiscounts ?? 0).toLocaleString('en-LK', { minimumFractionDigits: 2 })}</p>
+                  </div>
+                )}
               </div>
             </div>
 
@@ -256,6 +274,24 @@ export function CashierCloseModal({
                     <span>- LKR {summary.doctorCashDisbursed?.toLocaleString('en-LK', { minimumFractionDigits: 2 })}</span>
                   </div>
                 )}
+                {(summary.outsourceLabCashDisbursed ?? 0) > 0 && (
+                  <div className="flex justify-between text-rose-600">
+                    <span>(-) Outsource Lab Payments:</span>
+                    <span>- LKR {(summary.outsourceLabCashDisbursed ?? 0).toLocaleString('en-LK', { minimumFractionDigits: 2 })}</span>
+                  </div>
+                )}
+                {((summary.generalCashExpenses ?? (((summary.cashExpenses ?? summary.totalExpenses) ?? 0) - (summary.outsourceLabCashDisbursed ?? 0)))) > 0 && (
+                  <div className="flex justify-between text-rose-600">
+                    <span>(-) Expenses / Cashouts:</span>
+                    <span>- LKR {(summary.generalCashExpenses ?? (((summary.cashExpenses ?? summary.totalExpenses) ?? 0) - (summary.outsourceLabCashDisbursed ?? 0))).toLocaleString('en-LK', { minimumFractionDigits: 2 })}</span>
+                  </div>
+                )}
+                {!(summary.outsourceLabCashDisbursed && summary.outsourceLabCashDisbursed > 0) && !(summary.generalCashExpenses && summary.generalCashExpenses > 0) && ((summary.cashExpenses ?? summary.totalExpenses) ?? 0) > 0 && (
+                  <div className="flex justify-between text-rose-600">
+                    <span>(-) Expenses / Cashout:</span>
+                    <span>- LKR {(summary.cashExpenses ?? summary.totalExpenses ?? 0).toLocaleString('en-LK', { minimumFractionDigits: 2 })}</span>
+                  </div>
+                )}
                 <div className="flex justify-between font-bold border-t pt-1">
                   <span>Expected Cash in Drawer:</span>
                   <span>LKR {summary.expectedCash.toLocaleString('en-LK', { minimumFractionDigits: 2 })}</span>
@@ -280,9 +316,21 @@ export function CashierCloseModal({
                   <h4 className="font-bold text-xs uppercase tracking-wider text-muted-foreground">
                     Doctor Payments ({summary.doctorPayments.length})
                   </h4>
-                  <span className="text-xs font-bold text-primary">
-                    Net Due: LKR {(summary.totalDoctorPayments?.netDoctorPayment ?? summary.totalDoctorPayments?.totalDoctorNetPayment ?? 0).toLocaleString('en-LK', { minimumFractionDigits: 2 })}
-                  </span>
+                  <div className="text-right">
+                    <span className="text-xs font-bold text-primary block">
+                      Net Due: LKR {(summary.totalDoctorPayments?.netDoctorPayment ?? summary.totalDoctorPayments?.totalDoctorNetPayment ?? 0).toLocaleString('en-LK', { minimumFractionDigits: 2 })}
+                    </span>
+                    {(summary.doctorCashDisbursed ?? 0) > 0 && (
+                      <span className="text-[10px] text-amber-600 font-medium block">
+                        Paid Cash: LKR {(summary.doctorCashDisbursed ?? 0).toLocaleString('en-LK', { minimumFractionDigits: 2 })}
+                      </span>
+                    )}
+                    {(summary.doctorBankDisbursed ?? 0) > 0 && (
+                      <span className="text-[10px] text-blue-600 font-medium block">
+                        Paid Bank: LKR {(summary.doctorBankDisbursed ?? 0).toLocaleString('en-LK', { minimumFractionDigits: 2 })}
+                      </span>
+                    )}
+                  </div>
                 </div>
                 <div className="space-y-1.5 max-h-36 overflow-y-auto pr-1">
                   {summary.doctorPayments.map((dp, i) => (
