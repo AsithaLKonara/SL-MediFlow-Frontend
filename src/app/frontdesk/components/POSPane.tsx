@@ -425,7 +425,7 @@ export function POSPane() {
           id: 'appt-consult',
           name: `Consultation${isAppointmentConsultUpfront ? ' (Upfront)' : ' (Post Pay)'} - Dr. ${consultDocName}`,
           qty: 1,
-          price: isPaid || !isAppointmentConsultUpfront ? 0 : fee
+          price: isPaid ? 0 : fee
         });
       }
     }
@@ -1315,15 +1315,15 @@ export function POSPane() {
                         Consultation - Dr. {docName}
                         <div className="text-xs text-muted-foreground font-normal">
                           Patient: {pendingAppointmentPayload.patientName || "Walk-in"}
-                          {isPaid ? " | Paid" : (!isUpfront ? " | Post Pay" : " | Upfront Pay")}
+                          {isPaid ? " | Paid" : (!isUpfront ? " | Post Pay (Due)" : " | Upfront Pay")}
                         </div>
                       </TableCell>
                       <TableCell className="text-right">1</TableCell>
                       <TableCell className="text-right">
-                        {isPaid ? "Paid" : (!isUpfront ? "Post Pay" : `LKR ${fee.toFixed(2)}`)}
+                        {isPaid ? "Paid" : `LKR ${fee.toFixed(2)}`}
                       </TableCell>
                       <TableCell className="text-right font-medium">
-                        {isPaid ? "PAID" : (!isUpfront ? "LKR 0.00" : `LKR ${fee.toFixed(2)}`)}
+                        {isPaid ? "PAID" : `LKR ${fee.toFixed(2)}`}
                       </TableCell>
                       <TableCell className="text-right">
                         <Badge variant="outline" className="text-[10px] text-muted-foreground border-border inline-flex items-center gap-1 font-normal py-0.5">
@@ -1341,15 +1341,15 @@ export function POSPane() {
                       Consultation - Dr. {pendingAppointmentPayload.doctorName || "Doctor"}
                       <div className="text-xs text-muted-foreground font-normal">
                         Patient: {pendingAppointmentPayload.patientName || "Walk-in"}
-                        {pendingAppointmentPayload.consultationPaid ? " | Paid" : (!isAppointmentConsultUpfront ? " | Post Pay" : " | Upfront Pay")}
+                        {pendingAppointmentPayload.consultationPaid ? " | Paid" : (!isAppointmentConsultUpfront ? " | Post Pay (Due)" : " | Upfront Pay")}
                       </div>
                     </TableCell>
                     <TableCell className="text-right">1</TableCell>
                     <TableCell className="text-right">
-                      {pendingAppointmentPayload.consultationPaid ? "Paid" : (!isAppointmentConsultUpfront ? "Post Pay" : `LKR ${(pendingAppointmentPayload.fee || 2500).toFixed(2)}`)}
+                      {pendingAppointmentPayload.consultationPaid ? "Paid" : `LKR ${(pendingAppointmentPayload.fee || 2500).toFixed(2)}`}
                     </TableCell>
                     <TableCell className="text-right font-medium">
-                      {pendingAppointmentPayload.consultationPaid ? "PAID" : (!isAppointmentConsultUpfront ? "LKR 0.00" : `LKR ${(pendingAppointmentPayload.fee || 2500).toFixed(2)}`)}
+                      {pendingAppointmentPayload.consultationPaid ? "PAID" : `LKR ${(pendingAppointmentPayload.fee || 2500).toFixed(2)}`}
                     </TableCell>
                     <TableCell className="text-right">
                       <Badge variant="outline" className="text-[10px] text-muted-foreground border-border inline-flex items-center gap-1 font-normal py-0.5">
