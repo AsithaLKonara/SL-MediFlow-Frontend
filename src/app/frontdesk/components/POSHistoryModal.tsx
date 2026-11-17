@@ -247,15 +247,34 @@ export function POSHistoryModal() {
                       )}
                     </td>
                     <td className="p-2.5 text-center whitespace-nowrap">
-                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
-                        (item.invoiceStatus === 'PAID' || item.appointmentStatus === 'COMPLETED')
-                          ? 'bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300'
-                          : (item.appointmentStatus === 'WAITING' || item.appointmentStatus === 'BOOKED')
-                          ? 'bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300'
-                          : 'bg-muted text-muted-foreground'
-                      }`}>
-                        {item.invoiceStatus || item.appointmentStatus || "PENDING"}
-                      </span>
+                      {(() => {
+                        const isPaid = item.invoiceStatus === 'PAID';
+                        const isDraft = item.invoiceStatus === 'DRAFT';
+                        const isConsultedUnpaid = !isPaid && item.appointmentStatus === 'COMPLETED';
+
+                        let badgeClass = 'bg-muted text-muted-foreground';
+                        let label = item.invoiceStatus || item.appointmentStatus || "PENDING";
+
+                        if (isPaid) {
+                          badgeClass = 'bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300 border border-green-200';
+                          label = 'PAID';
+                        } else if (isDraft) {
+                          badgeClass = 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300 border border-amber-200';
+                          label = 'DUE';
+                        } else if (isConsultedUnpaid) {
+                          badgeClass = 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300 border border-amber-200';
+                          label = 'POST PAY (DUE)';
+                        } else if (item.appointmentStatus === 'WAITING' || item.appointmentStatus === 'BOOKED') {
+                          badgeClass = 'bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300';
+                          label = item.appointmentStatus;
+                        }
+
+                        return (
+                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${badgeClass}`}>
+                            {label}
+                          </span>
+                        );
+                      })()}
                     </td>
                     <td className="p-2.5 pr-4 text-center whitespace-nowrap">
                       <div className="flex items-center justify-center gap-1">

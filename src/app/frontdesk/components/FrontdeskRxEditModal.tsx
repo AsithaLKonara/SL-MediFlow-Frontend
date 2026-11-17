@@ -276,7 +276,10 @@ export function FrontdeskRxEditModal({
 
   // Consultation and service totals
   const doctorFee = prescription?.consultationFee ?? prescription?.doctor?.consultationFee ?? 2500;
-  const isConsultationPaid = Boolean(prescription?.consultationPaid);
+  const hasDraftConsultation = draftInvoice?.lineItems?.some(
+    (li: any) => li.department === "CONSULTATION"
+  );
+  const isConsultationPaid = !hasDraftConsultation && Boolean(prescription?.consultationPaid);
   const consultFeeAmount = isConsultationPaid ? 0 : doctorFee;
 
   // Lab tests and services from draft invoice or prescription
@@ -319,14 +322,15 @@ export function FrontdeskRxEditModal({
       cartItems,
       prescription.id,
       prescription.doctor,
-      prescription.consultationPaid,
+      isConsultationPaid,
       prescription.visitId,
       prescription.patientId,
       {
         doctorName: prescription.doctor?.fullName || prescription.doctorName || "Doctor",
         patientName: prescription.patientName || "Walk-in",
         bookingReference: prescription.bookingReference || undefined,
-        consultationFee: prescription.consultationFee ?? prescription.doctor?.consultationFee ?? 2500,
+        consultationFee: doctorFee,
+        invoice: draftInvoice,
       }
     );
 

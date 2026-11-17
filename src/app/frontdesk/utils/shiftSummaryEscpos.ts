@@ -49,8 +49,13 @@ export function buildShiftSummaryEscPos(summary: ShiftSummaryData): EscPosBuilde
     builder
       .textLine(`OPD / Consultation : ${formatLKR(summary.departmentSales.consultations)}`)
       .textLine(`Pharmacy Sales     : ${formatLKR(summary.departmentSales.pharmacy)}`)
-      .textLine(`Laboratory Tests   : ${formatLKR(summary.departmentSales.lab)}`)
-      .textLine(`Extra Services     : ${formatLKR(summary.departmentSales.extraServices)}`);
+      .textLine(`Laboratory Tests   : ${formatLKR(summary.departmentSales.lab)}`);
+    if (summary.departmentSales.outsourceLab && summary.departmentSales.outsourceLab > 0) {
+      builder
+        .textLine(`  - In-House Lab   : ${formatLKR(summary.departmentSales.inHouseLab ?? (summary.departmentSales.lab - (summary.departmentSales.outsourceLab || 0)))}`)
+        .textLine(`  - Outsource Lab  : ${formatLKR(summary.departmentSales.outsourceLab)}`);
+    }
+    builder.textLine(`Extra Services     : ${formatLKR(summary.departmentSales.extraServices)}`);
     if (summary.departmentSales.other > 0) {
       builder.textLine(`Other Invoices     : ${formatLKR(summary.departmentSales.other)}`);
     }
@@ -92,8 +97,13 @@ export function buildShiftSummaryEscPos(summary: ShiftSummaryData): EscPosBuilde
   if (summary.doctorCashDisbursed && summary.doctorCashDisbursed > 0) {
     builder.textLine(`Doctor Cash Payouts(-): -${formatLKR(summary.doctorCashDisbursed)}`);
   }
-  if ((summary.cashExpenses || summary.totalExpenses || 0) > 0) {
-    builder.textLine(`Expenses/Cashouts (-): -${formatLKR(summary.cashExpenses || summary.totalExpenses || 0)}`);
+  if (summary.outsourceLabCashDisbursed && summary.outsourceLabCashDisbursed > 0) {
+    builder.textLine(`Outsource Lab Paid (-): -${formatLKR(summary.outsourceLabCashDisbursed)}`);
+  }
+  if ((summary.generalCashExpenses ?? (((summary.cashExpenses ?? summary.totalExpenses) ?? 0) - (summary.outsourceLabCashDisbursed ?? 0))) > 0) {
+    builder.textLine(`General Expenses (-)  : -${formatLKR(summary.generalCashExpenses ?? (((summary.cashExpenses ?? summary.totalExpenses) ?? 0) - (summary.outsourceLabCashDisbursed ?? 0)))}`);
+  } else if (!(summary.outsourceLabCashDisbursed && summary.outsourceLabCashDisbursed > 0) && (summary.cashExpenses || summary.totalExpenses || 0) > 0) {
+    builder.textLine(`Expenses/Cashouts (-) : -${formatLKR(summary.cashExpenses || summary.totalExpenses || 0)}`);
   }
 
   builder
@@ -133,6 +143,58 @@ export function buildShiftSummaryEscPos(summary: ShiftSummaryData): EscPosBuilde
         .textLine(`Total Doctor Net Due   : ${formatLKR(summary.totalDoctorPayments.netDoctorPayment ?? summary.totalDoctorPayments.totalDoctorNetPayment)}`)
         .bold(false);
     }
+  }
+
+  // Outsource Lab Tests & Commission Section
+  if (summary.outsourceLabSummary && summary.outsourceLabSummary.totalTests > 0) {
+    builder
+      .textLine(line)
+      .align("center")
+      .bold(true)
+      .textLine("OUTSOURCE LAB & COMMISSION")
+      .bold(false)
+      .align("left")
+      .textLine(`Total Tests Ordered    : ${summary.outsourceLabSummary.totalTests}`)
+      .textLine(`Gross Patient Sales    : ${formatLKR(summary.outsourceLabSummary.grossCollected)}`)
+      .textLine(`Partner Cost Payable   : -${formatLKR(summary.outsourceLabSummary.partnerCost)}`)
+      .bold(true)
+      .textLine(`Hospital Commission    : ${formatLKR(summary.outsourceLabSummary.hospitalCommission)}`)
+      .bold(false);
+
+    if (summary.outsourceLabSummary.cashDisbursed > 0) {
+      builder.textLine(`Partner Cash Payouts   : -${formatLKR(summary.outsourceLabSummary.cashDisbursed)}`);
+    }
+    if (summary.outsourceLabSummary.pendingDisbursement > 0) {
+      builder.textLine(`Pending Partner Payable: ${formatLKR(summary.outsourceLabSummary.pendingDisbursement)}`);
+    }
+
+    if (summary.outsourceLabSummary.centers && summary.outsourceLabSummary.centers.length > 0) {
+      builder.textLine("Partner Centers:");
+      for (const c of summary.outsourceLabSummary.centers) {
+        builder.textLine(`  ${c.centerName} (${c.testCount} tests)`);
+        builder.textLine(`    Rev: ${formatLKR(c.grossCollected)} | Cost: ${formatLKR(c.partnerCost)}`);
+        builder.textLine(`    Hosp. Comm: ${formatLKR(c.hospitalCommission)}`);
+      }
+    }
+  }
+
+  // Combined Hospital Commission Summary
+  const docComm = summary.totalDoctorPayments?.hospitalCommission || 0;
+  const labComm = summary.outsourceLabSummary?.hospitalCommission || 0;
+  const totalHospComm = summary.hospitalNetEarnings?.totalHospitalCommission ?? (docComm + labComm);
+  if (totalHospComm > 0) {
+    builder
+      .textLine(line)
+      .align("center")
+      .bold(true)
+      .textLine("TOTAL HOSPITAL COMMISSIONS")
+      .bold(false)
+      .align("left")
+      .textLine(`Doctor Consultations   : ${formatLKR(docComm)}`)
+      .textLine(`Outsource Lab Reports  : ${formatLKR(labComm)}`)
+      .bold(true)
+      .textLine(`Total Net Commission   : ${formatLKR(totalHospComm)}`)
+      .bold(false);
   }
 
   builder
