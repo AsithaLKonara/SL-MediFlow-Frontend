@@ -551,6 +551,18 @@ export default function FrontDeskDashboard() {
                           <span>- LKR {closingSummary.doctorCashDisbursed?.toLocaleString('en-LK', { minimumFractionDigits: 2 })}</span>
                         </div>
                       )}
+                      {(closingSummary.outsourceLabCashDisbursed ?? 0) > 0 && (
+                        <div className="flex justify-between text-rose-600">
+                          <span>(-) Outsource Lab Payments:</span>
+                          <span>- LKR {(closingSummary.outsourceLabCashDisbursed ?? 0).toLocaleString('en-LK', { minimumFractionDigits: 2 })}</span>
+                        </div>
+                      )}
+                      {((closingSummary.generalCashExpenses ?? (((closingSummary.cashExpenses ?? closingSummary.totalExpenses) ?? 0) - (closingSummary.outsourceLabCashDisbursed ?? 0)))) > 0 && (
+                        <div className="flex justify-between text-rose-600">
+                          <span>(-) Expenses / Cashouts:</span>
+                          <span>- LKR {(closingSummary.generalCashExpenses ?? (((closingSummary.cashExpenses ?? closingSummary.totalExpenses) ?? 0) - (closingSummary.outsourceLabCashDisbursed ?? 0))).toLocaleString('en-LK', { minimumFractionDigits: 2 })}</span>
+                        </div>
+                      )}
                       <div className="flex justify-between font-bold border-t pt-1">
                         <span>Expected Cash in Drawer:</span>
                         <span>LKR {closingSummary.expectedCash.toLocaleString('en-LK', { minimumFractionDigits: 2 })}</span>
@@ -595,6 +607,90 @@ export default function FrontDeskDashboard() {
                           </div>
                         ))}
                       </div>
+                    </div>
+                  )}
+
+                  {/* Outsource Lab Reports & Hospital Commission */}
+                  {Boolean(closingSummary.outsourceLabSummary && closingSummary.outsourceLabSummary.totalTests > 0) && (
+                    <div className="border rounded-lg p-3 space-y-2">
+                      <div className="flex justify-between items-center border-b pb-1">
+                        <div className="flex items-center gap-1.5">
+                          <FlaskConical className="w-4 h-4 text-purple-600" />
+                          <h4 className="font-bold text-xs uppercase tracking-wider text-muted-foreground">
+                            Outsource Lab Tests ({closingSummary.outsourceLabSummary!.totalTests})
+                          </h4>
+                        </div>
+                        <Badge variant="outline" className="text-emerald-700 bg-emerald-50 dark:bg-emerald-950/40 border-emerald-300 font-semibold text-[10px]">
+                          Profit: LKR {closingSummary.outsourceLabSummary!.hospitalCommission.toLocaleString('en-LK', { minimumFractionDigits: 2 })}
+                        </Badge>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-2 text-xs pt-0.5">
+                        <div>
+                          <span className="text-muted-foreground">Patient Revenue:</span>
+                          <p className="font-semibold">LKR {closingSummary.outsourceLabSummary!.grossCollected.toLocaleString('en-LK', { minimumFractionDigits: 2 })}</p>
+                        </div>
+                        <div>
+                          <span className="text-muted-foreground">Partner Cost:</span>
+                          <p className="font-semibold text-rose-600">- LKR {closingSummary.outsourceLabSummary!.partnerCost.toLocaleString('en-LK', { minimumFractionDigits: 2 })}</p>
+                        </div>
+                        <div>
+                          <span className="text-muted-foreground">Hospital Profit:</span>
+                          <p className="font-bold text-emerald-600">LKR {closingSummary.outsourceLabSummary!.hospitalCommission.toLocaleString('en-LK', { minimumFractionDigits: 2 })}</p>
+                        </div>
+                        <div>
+                          <span className="text-muted-foreground">Paid to Partners:</span>
+                          <p className="font-semibold text-muted-foreground">LKR {closingSummary.outsourceLabSummary!.cashDisbursed.toLocaleString('en-LK', { minimumFractionDigits: 2 })}</p>
+                        </div>
+                      </div>
+
+                      {closingSummary.outsourceLabSummary!.pendingDisbursement > 0 && (
+                        <div className="flex justify-between items-center text-xs bg-amber-50 dark:bg-amber-950/30 text-amber-800 dark:text-amber-300 p-1.5 rounded border border-amber-200">
+                          <span className="font-medium">Pending Partner Liability in Drawer:</span>
+                          <span className="font-bold">LKR {closingSummary.outsourceLabSummary!.pendingDisbursement.toLocaleString('en-LK', { minimumFractionDigits: 2 })}</span>
+                        </div>
+                      )}
+
+                      {/* Centers Breakdown */}
+                      {closingSummary.outsourceLabSummary!.centers && closingSummary.outsourceLabSummary!.centers.length > 0 && (
+                        <div className="space-y-1 pt-1 border-t">
+                          <p className="text-[10px] uppercase font-semibold text-muted-foreground">By Reference Laboratory:</p>
+                          <div className="space-y-1 max-h-28 overflow-y-auto pr-1">
+                            {closingSummary.outsourceLabSummary!.centers.map((c, i) => (
+                              <div key={i} className="flex justify-between items-center text-xs bg-muted/30 p-1.5 rounded">
+                                <div>
+                                  <p className="font-medium">{c.centerName}</p>
+                                  <p className="text-[10px] text-muted-foreground">{c.testCount} test{c.testCount > 1 ? "s" : ""} · Cost: LKR {c.partnerCost.toFixed(2)}</p>
+                                </div>
+                                <div className="text-right">
+                                  <p className="font-bold text-emerald-600">Comm: LKR {c.hospitalCommission.toFixed(2)}</p>
+                                  {c.cashDisbursed > 0 && (
+                                    <p className="text-[10px] text-muted-foreground">Disbursed: LKR {c.cashDisbursed.toFixed(2)}</p>
+                                  )}
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Total Hospital Commissions Summary Card */}
+                  {Boolean(
+                    (closingSummary.totalDoctorPayments?.hospitalCommission || 0) > 0 ||
+                    (closingSummary.outsourceLabSummary?.hospitalCommission || 0) > 0
+                  ) && (
+                    <div className="border border-emerald-200 bg-emerald-50/50 dark:bg-emerald-950/20 rounded-lg p-2.5 flex justify-between items-center">
+                      <div>
+                        <span className="text-xs font-bold text-emerald-900 dark:text-emerald-300 block">Total Hospital Retained Commission</span>
+                        <span className="text-[10px] text-emerald-700 dark:text-emerald-400">
+                          Doctors: LKR {(closingSummary.totalDoctorPayments?.hospitalCommission || 0).toFixed(0)} + Outsource Lab: LKR {(closingSummary.outsourceLabSummary?.hospitalCommission || 0).toFixed(0)}
+                        </span>
+                      </div>
+                      <span className="font-black text-sm text-emerald-700 dark:text-emerald-300">
+                        LKR {((closingSummary.totalDoctorPayments?.hospitalCommission || 0) + (closingSummary.outsourceLabSummary?.hospitalCommission || 0)).toLocaleString('en-LK', { minimumFractionDigits: 2 })}
+                      </span>
                     </div>
                   )}
                 </div>
