@@ -1679,6 +1679,7 @@ export function POSPane() {
                     let tokenResultTokens: any[] = [];
 
                     let createdInvoiceId: string | null = null;
+                    let receiptId: string | null = null;
 
                     const discountPayload = discountAmount > 0 ? {
                       type: discountDbMode,
@@ -1897,17 +1898,16 @@ export function POSPane() {
                        });
                     }
 
-                    // 1.7 If consultation was not in a draft invoice and not paid, check it out to record revenue
+                    const addedLabTestIds = cart.filter((i) => i.department === "LAB" && i.isNewAddition).map((i) => i.id);
+                    const addedExtraServiceIds = cart.filter((i) => i.department === "EXTRA_SERVICE" && i.isNewAddition).map((i) => i.id);
+
+                    // 1.7 If consultation was not in a draft invoice and not paid, or if services were added, checkout appointment
                     if (
                       pendingAppointmentPayload &&
                       !pendingAppointmentPayload.isAppointmentCheckout &&
-                      !pendingAppointmentPayload.consultationPaid &&
-                      !hasConsultInInv &&
+                      ((!pendingAppointmentPayload.consultationPaid && !hasConsultInInv) || (addedLabTestIds.length > 0 || addedExtraServiceIds.length > 0)) &&
                       pendingAppointmentPayload.appointmentId
                     ) {
-                      const addedLabTestIds = cart.filter((i) => i.department === "LAB" && i.isNewAddition).map((i) => i.id);
-                      const addedExtraServiceIds = cart.filter((i) => i.department === "EXTRA_SERVICE" && i.isNewAddition).map((i) => i.id);
-
                       const resAppt = await apiFetch(`${process.env.NEXT_PUBLIC_API_URL}/reception/checkout-appointment`, {
                         method: "POST",
                         headers: { "Content-Type": "application/json" },
@@ -1924,6 +1924,7 @@ export function POSPane() {
                       if (resAppt.ok) {
                         const apptRes = await resAppt.json();
                         if (apptRes.data?.invoice?.lineItems?.length > 0) {
+                          createdInvoiceId = apptRes.data.invoice.id;
                           apptRes.data.invoice.lineItems.forEach((li: any) => {
                             if (!combinedItems.some(ci => ci.name === li.description)) {
                               combinedItems.push({
@@ -1949,7 +1950,131 @@ export function POSPane() {
                       }
                     }
 
-                    // Add any added extra services / lab tests from cart to combinedItems for printing
+                    // 1.8 Standalone POS Cart Sale (Direct walk-in without appointment or token booking)
+                    if (!pendingTokenPayload && !pendingAppointmentPayload) {
+                      const hasNonMedicineItems = cart.some(i => i.department === "LAB" || i.department === "EXTRA_SERVICE");
+                      if (hasNonMedicineItems) {
+                        const directSaleRes = await apiFetch(`${process.env.NEXT_PUBLIC_API_URL}/reception/pos-direct-sale`, {
+                          method: "POST",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({
+                            patientId: activePatientId,
+                            patientName: posPatientName.trim() || undefined,
+                            patientPhone: posPatientPhone.trim() || undefined,
+                            patientAge: parseInt(posPatientAge, 10) || undefined,
+                            paymentMethod: activePaymentMethod,
+                            discount: discountPayload,
+                            items: cart.map(i => ({
+                              id: i.id,
+                              name: i.name,
+                              price: i.price,
+                              qty: i.qty,
+                              department: i.department || "PHARMACY",
+                              isMedicine: !i.department || i.department === "PHARMACY"
+                            }))
+                          })
+                        });
+
+                        if (directSaleRes.ok) {
+                          const saleData = await directSaleRes.json();
+                          if (saleData.data?.invoice) {
+                            createdInvoiceId = saleData.data.invoice.id;
+                            receiptId = saleData.data.bookingReference || saleData.data.invoice.id;
+                            saleData.data.invoice.lineItems?.forEach((li: any) => {
+                              if (!combinedItems.some(ci => ci.name === li.description)) {
+                                combinedItems.push({
+                                  name: li.description,
+                                  qty: li.quantity,
+                                  price: li.unitPrice,
+                                  total: li.total,
+                                  department: li.department,
+                                  isMedicine: li.department === "PHARMACY"
+                                });
+                              }
+                            });
+                          }
+                          if (saleData.data?.tokens && saleData.data.tokens.length > 0) {
+                            saleData.data.tokens.forEach((t: any) => {
+                              tokenResultTokens.push({
+                                id: t.id,
+                                refNo: t.refNo,
+                                tokenNumber: t.tokenNumber,
+                                department: t.department,
+                                doctorName: t.department === "LAB" ? "Laboratory" : "Extra Service",
+                                patientName: saleData.data.patient?.fullName || posPatientName || "Walk-in Patient",
+                                status: t.status,
+                                appointmentDate: t.appointmentDate,
+                                roomNumber: t.roomNumber || null
+                              });
+                            });
+                          }
+                        } else {
+                          const err = await directSaleRes.json().catch(() => ({}));
+                          toast.error(err.error || "Direct sale processing failed");
+                          setIsProcessing(false);
+                          return;
+                        }
+                      } else {
+                        // Pure medicine walk-in sale
+                        const medicineCartItems = cart.filter(i => !i.department || i.department === "PHARMACY");
+                        if (medicineCartItems.length > 0) {
+                          const res = await apiFetch(`${process.env.NEXT_PUBLIC_API_URL}/pharmacy/sell`, {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({ 
+                              items: medicineCartItems, 
+                              paymentMethod: activePaymentMethod,
+                              prescriptionId: activePrescriptionId,
+                              patientId: activePatientId,
+                              visitId: activeVisitId,
+                              discount: discountPayload
+                            })
+                          });
+                          
+                          if (res.ok) {
+                            const responseData = await res.json();
+                            receiptId = responseData.invoiceId || responseData.id || receiptId;
+                            if (responseData.invoice?.id) {
+                              createdInvoiceId = responseData.invoice.id;
+                            }
+                          } else {
+                            const err = await res.json();
+                            toast.error(err.error || "Pharmacy payment failed");
+                            setIsProcessing(false);
+                            return;
+                          }
+                        }
+                      }
+                    } else {
+                      // If appointment/token was checked out, process any prescription medicine items
+                      const medicineCartItems = cart.filter(i => !i.department || i.department === "PHARMACY");
+                      if (medicineCartItems.length > 0) {
+                        const res = await apiFetch(`${process.env.NEXT_PUBLIC_API_URL}/pharmacy/sell`, {
+                          method: "POST",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({ 
+                            items: medicineCartItems, 
+                            paymentMethod: activePaymentMethod,
+                            prescriptionId: activePrescriptionId,
+                            patientId: activePatientId,
+                            visitId: activeVisitId,
+                            discount: discountPayload
+                          })
+                        });
+                        
+                        if (res.ok) {
+                          const responseData = await res.json();
+                          receiptId = pendingAppointmentPayload?.bookingReference || pendingTokenPayload?.refNo || createdInvoiceId || responseData.invoiceId || responseData.id || receiptId;
+                        } else {
+                          const err = await res.json();
+                          toast.error(err.error || "Pharmacy payment failed");
+                          setIsProcessing(false);
+                          return;
+                        }
+                      }
+                    }
+
+                    // Add any added extra services / lab tests from cart to combinedItems for printing fallback
                     const nonMedicineCartItems = cart.filter(i => i.department === "LAB" || i.department === "EXTRA_SERVICE");
                     nonMedicineCartItems.forEach(item => {
                       if (!combinedItems.some(ci => ci.name.includes(item.name))) {
@@ -1964,32 +2089,7 @@ export function POSPane() {
                       }
                     });
 
-                    let receiptId = tokenResultTokens?.[0]?.refNo || pendingAppointmentPayload?.bookingReference || createdInvoiceId || `TXN-${Date.now()}`;
-                    const medicineCartItems = cart.filter(i => !i.department || i.department === "PHARMACY");
-                    if (medicineCartItems.length > 0) {
-                      const res = await apiFetch(`${process.env.NEXT_PUBLIC_API_URL}/pharmacy/sell`, {
-                        method: "POST",
-                        headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({ 
-                          items: medicineCartItems, 
-                          paymentMethod: activePaymentMethod,
-                          prescriptionId: activePrescriptionId,
-                          patientId: activePatientId,
-                          visitId: activeVisitId,
-                          discount: discountPayload
-                        })
-                      });
-                      
-                      if (res.ok) {
-                        const responseData = await res.json();
-                        receiptId = pendingAppointmentPayload?.bookingReference || pendingTokenPayload?.refNo || createdInvoiceId || responseData.invoiceId || responseData.id || receiptId;
-                      } else {
-                        const err = await res.json();
-                        toast.error(err.error || "Pharmacy payment failed");
-                        setIsProcessing(false);
-                        return;
-                      }
-                    }
+                    receiptId = receiptId || tokenResultTokens?.[0]?.refNo || pendingAppointmentPayload?.bookingReference || createdInvoiceId || `TXN-${Date.now()}`;
                     
                     // 3. Finalize
                     const parsedReceived = parseFloat(receivedAmountInput) || total;
