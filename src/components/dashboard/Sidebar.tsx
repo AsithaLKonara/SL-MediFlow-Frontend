@@ -42,7 +42,7 @@ const roleNavConfig: Record<string, NavItem[]> = {
     { href: "/superadmin/finance", label: "Finance", icon: Banknote, category: "Operations", permission: "Finance" },
     { href: "/superadmin/fund-office", label: "Fund Office (Doctors)", icon: Receipt, category: "Operations", permission: "Doctor Share" },
     { href: "/superadmin/doctor-share", label: "Doctor Share Payouts", icon: Stethoscope, category: "Operations", permission: "Doctor Share" },
-    { href: "/superadmin/finance/doctor-statements", label: "Doctor Settlements", icon: Stethoscope, category: "Operations", permission: "Doctor Share" },
+    { href: "/superadmin/finance/doctor-statements", label: "Doctor Statements (Archive)", icon: Stethoscope, category: "Operations", permission: "Doctor Share" },
     { href: "/superadmin/inventory", label: "Inventory Engine", icon: PackageSearch, category: "Operations", permission: "Inventory" },
     { href: "/superadmin/lab-tests", label: "Lab Templates", icon: FlaskConical, category: "Operations", permission: "Lab Tests" },
     { href: "/outsource-lab", label: "Outsourced Lab Tests", icon: Building2, category: "Operations", permission: "Lab Operations" },

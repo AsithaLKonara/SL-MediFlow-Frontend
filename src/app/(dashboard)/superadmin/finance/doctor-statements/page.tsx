@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useRef } from "react";
+import Link from "next/link";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -8,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
-import { Stethoscope, Calculator, Printer, CheckCircle, CreditCard, Calendar, Filter } from "lucide-react";
+import { Stethoscope, Calculator, Printer, CheckCircle, CreditCard, Calendar, Filter, Info } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/components/providers/AuthProvider";
 import { useReactToPrint } from "react-to-print";
@@ -171,6 +172,24 @@ export default function DoctorStatementsPage() {
             Revenue-based settlement statements for visiting and specialist doctors (Consultation Revenue − Hospital Commission).
           </p>
         </div>
+      </div>
+
+      {/* Architectural Guidance Banner */}
+      <div className="p-4 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 rounded-lg flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-sm">
+        <div className="flex items-start gap-3">
+          <Info className="w-5 h-5 text-amber-600 dark:text-amber-400 mt-0.5 shrink-0" />
+          <div>
+            <p className="font-semibold text-amber-900 dark:text-amber-200">Doctor Settlement Architecture Guidance</p>
+            <p className="text-amber-700 dark:text-amber-300 text-xs mt-0.5">
+              Canonical per-consultation shares, verification, and disbursement payouts are processed via the Fund Office (Doctor Daily Sheets). Use this view for periodic statement archiving and retrospective reporting.
+            </p>
+          </div>
+        </div>
+        <Link href="/superadmin/fund-office">
+          <Button variant="outline" size="sm" className="whitespace-nowrap bg-white dark:bg-gray-900 text-amber-900 dark:text-amber-200 border-amber-300 dark:border-amber-700 hover:bg-amber-100">
+            Open Fund Office
+          </Button>
+        </Link>
       </div>
 
       {/* Generator Controls */}
