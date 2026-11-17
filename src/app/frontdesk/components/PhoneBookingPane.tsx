@@ -69,6 +69,7 @@ export function PhoneBookingPane() {
   const [isNewPatientForPhone, setIsNewPatientForPhone] = useState(false);
   const [patientSearchResults, setPatientSearchResults] = useState<any[]>([]);
   const [isPatientSearchOpen, setIsPatientSearchOpen] = useState(false);
+  const [isSearchingPatient, setIsSearchingPatient] = useState(false);
 
   const [isBooking, setIsBooking] = useState(false);
   const [todayBookings, setTodayBookings] = useState<any[]>([]);
@@ -380,6 +381,7 @@ export function PhoneBookingPane() {
     const timer = setTimeout(() => {
       if (searchQuery.length >= 3) {
         setPatientPhone(searchQuery);
+        setIsSearchingPatient(true);
         apiFetch(`${API}/reception/patients?q=${searchQuery}`)
           .then(r => r.json())
           .then(data => {
@@ -393,12 +395,14 @@ export function PhoneBookingPane() {
               setPatientLookupResult({ found: false, message: "No match found. Fill in details to register new patient." });
             }
           })
-          .catch(console.error);
+          .catch(console.error)
+          .finally(() => setIsSearchingPatient(false));
       } else {
         setPatientPhone(searchQuery);
         setPatientSearchResults([]);
         setIsPatientSearchOpen(false);
         setPatientLookupResult(null);
+        setIsSearchingPatient(false);
       }
     }, 300);
     return () => clearTimeout(timer);
@@ -536,14 +540,22 @@ export function PhoneBookingPane() {
             <Phone className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
             <Input
               placeholder="Search by phone number..."
-              className="pl-9 bg-card border-border"
+              className="pl-9 pr-9 bg-card border-border"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               onFocus={() => { if (searchQuery.length >= 3) setIsPatientSearchOpen(true) }}
             />
+            {isSearchingPatient && (
+              <Loader2 className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-primary animate-spin" />
+            )}
             {isPatientSearchOpen && (
               <div className="absolute z-50 w-full mt-1 bg-popover border border-border rounded-md shadow-md max-h-56 overflow-y-auto">
-                {patientSearchResults.length > 0 ? (
+                {isSearchingPatient ? (
+                  <div className="p-3 text-center text-xs text-muted-foreground flex items-center justify-center gap-2">
+                    <Loader2 className="w-3.5 h-3.5 animate-spin text-primary" />
+                    <span>Searching registered patients...</span>
+                  </div>
+                ) : patientSearchResults.length > 0 ? (
                   <ul className="py-1 divide-y divide-border/50">
                     <div className="px-3 py-1.5 text-xs font-semibold text-muted-foreground bg-muted/50">
                       Registered Patients for this Phone ({patientSearchResults.length}):
