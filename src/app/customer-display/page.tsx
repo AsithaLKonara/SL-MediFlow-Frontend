@@ -92,57 +92,57 @@ export default function CustomerDisplayPage() {
   return (
     <div className="flex flex-col lg:flex-row min-h-screen w-full lg:h-screen lg:overflow-hidden">
       {/* Left Side: Tokens / Announcements */}
-      <div className="w-full lg:w-1/2 min-h-[40vh] lg:h-full bg-secondary/10 border-b lg:border-b-0 lg:border-r border-border p-4 md:p-8 flex flex-col items-center justify-center relative">
-        <div className="absolute top-4 left-4 md:top-8 md:left-8 flex items-center gap-2 md:gap-4">
-          <div className="w-12 h-12 bg-secondary rounded-xl flex items-center justify-center">
-            <BellRing className="w-6 h-6 text-primary-foreground" />
+      <div className="w-full lg:w-1/2 min-h-[40vh] lg:h-full bg-secondary/10 border-b lg:border-b-0 lg:border-r border-border p-4 lg:p-4 xl:p-8 flex flex-col items-center justify-center relative">
+        <div className="absolute top-3 left-3 sm:top-4 sm:left-4 lg:top-4 lg:left-4 xl:top-8 xl:left-8 flex items-center gap-2 sm:gap-3">
+          <div className="w-10 h-10 sm:w-12 sm:h-12 bg-secondary rounded-xl flex items-center justify-center">
+            <BellRing className="w-5 h-5 sm:w-6 sm:h-6 text-primary-foreground" />
           </div>
-          <h2 className="text-xl md:text-2xl font-bold text-secondary">Now Serving</h2>
+          <h2 className="text-lg sm:text-xl xl:text-2xl font-bold text-secondary">Now Serving</h2>
         </div>
 
         <button 
           onClick={toggleFullscreen}
-          className="absolute top-4 right-4 md:top-8 md:right-8 w-12 h-12 bg-secondary/20 hover:bg-secondary/40 rounded-xl flex items-center justify-center transition-colors"
+          className="absolute top-3 right-3 sm:top-4 sm:right-4 lg:top-4 lg:right-4 xl:top-8 xl:right-8 w-10 h-10 sm:w-12 sm:h-12 bg-secondary/20 hover:bg-secondary/40 rounded-xl flex items-center justify-center transition-colors"
           title="Toggle Fullscreen"
         >
-          <Maximize className="w-6 h-6 text-secondary" />
+          <Maximize className="w-5 h-5 sm:w-6 sm:h-6 text-secondary" />
         </button>
 
         {calledTokens.length > 0 ? (
-          <div className="w-full flex flex-col items-center animate-in zoom-in duration-500">
+          <div className="w-full flex flex-col items-center animate-in zoom-in duration-500 pt-12 sm:pt-14 lg:pt-8">
             {/* Latest Called Token */}
-            <div className="text-center bg-primary/5 p-8 rounded-3xl border border-primary/20 w-full mb-6">
-              <p className="text-xl md:text-2xl text-primary font-bold uppercase tracking-widest mb-4">
+            <div className="text-center bg-primary/5 p-4 sm:p-6 lg:p-4 xl:p-8 rounded-2xl lg:rounded-3xl border border-primary/20 w-full mb-3 sm:mb-5">
+              <p className="text-base sm:text-xl lg:text-lg xl:text-2xl text-primary font-bold uppercase tracking-widest mb-2 sm:mb-4">
                 {calledTokens[0].specialty}
               </p>
-              <h1 className="text-7xl md:text-[140px] font-black text-foreground tracking-tighter leading-none mb-6">
+              <h1 className="text-6xl sm:text-7xl md:text-8xl lg:text-[75px] xl:text-[110px] 2xl:text-[130px] font-black text-foreground tracking-tighter leading-none mb-3 sm:mb-6">
                 {calledTokens[0].number}
               </h1>
-              <p className="text-2xl md:text-4xl text-muted-foreground font-medium mb-2">
+              <p className="text-lg sm:text-2xl md:text-3xl text-muted-foreground font-medium mb-1 sm:mb-2">
                 {calledTokens[0].doctor}
               </p>
-              <p className="text-xl md:text-3xl text-foreground font-bold">
+              <p className="text-base sm:text-xl md:text-2xl text-foreground font-bold">
                 {calledTokens[0].room}
               </p>
             </div>
 
             {/* Previously Called Tokens */}
             {calledTokens.length > 1 && (
-              <div className="w-full mt-4 space-y-3">
-                <p className="text-sm font-semibold text-muted-foreground uppercase tracking-wider mb-2 text-left px-2">Previous Tokens</p>
+              <div className="w-full mt-2 sm:mt-4 space-y-2 sm:space-y-3">
+                <p className="text-xs sm:text-sm font-semibold text-muted-foreground uppercase tracking-wider mb-1 sm:mb-2 text-left px-2">Previous Tokens</p>
                 {calledTokens.slice(1).map((token) => (
-                  <div key={token.id} className="flex items-center justify-between bg-muted/30 p-4 rounded-xl border border-border">
-                    <div className="flex items-center gap-4">
-                      <div className="w-16 h-16 bg-muted rounded-lg flex items-center justify-center">
-                        <span className="text-3xl font-black">{token.number}</span>
+                  <div key={token.id} className="flex items-center justify-between bg-muted/30 p-2.5 sm:p-3.5 rounded-xl border border-border">
+                    <div className="flex items-center gap-3 sm:gap-4">
+                      <div className="w-12 h-12 sm:w-14 sm:h-14 bg-muted rounded-lg flex items-center justify-center">
+                        <span className="text-xl sm:text-2xl font-black">{token.number}</span>
                       </div>
                       <div className="text-left">
-                        <p className="font-bold text-lg">{token.doctor}</p>
-                        <p className="text-sm text-muted-foreground">{token.specialty}</p>
+                        <p className="font-bold text-sm sm:text-base">{token.doctor}</p>
+                        <p className="text-xs text-muted-foreground">{token.specialty}</p>
                       </div>
                     </div>
                     <div className="text-right">
-                      <p className="font-bold text-xl">{token.room}</p>
+                      <p className="font-bold text-base sm:text-lg">{token.room}</p>
                     </div>
                   </div>
                 ))}
@@ -150,30 +150,30 @@ export default function CustomerDisplayPage() {
             )}
           </div>
         ) : state.tokenCalled ? (
-          <div className="text-center animate-in zoom-in duration-500 bg-primary/5 p-8 rounded-3xl border border-primary/20 w-full">
-            <p className="text-xl md:text-2xl text-primary font-bold uppercase tracking-widest mb-4">PHARMACY / BILLING</p>
-            <h1 className="text-7xl md:text-[140px] font-black text-foreground tracking-tighter leading-none mb-6">
+          <div className="text-center animate-in zoom-in duration-500 bg-primary/5 p-4 sm:p-6 lg:p-4 xl:p-8 rounded-2xl lg:rounded-3xl border border-primary/20 w-full pt-12 sm:pt-14 lg:pt-8">
+            <p className="text-base sm:text-xl lg:text-lg xl:text-2xl text-primary font-bold uppercase tracking-widest mb-2 sm:mb-4">PHARMACY / BILLING</p>
+            <h1 className="text-6xl sm:text-7xl md:text-8xl lg:text-[75px] xl:text-[110px] 2xl:text-[130px] font-black text-foreground tracking-tighter leading-none mb-3 sm:mb-6">
               {state.tokenCalled.number}
             </h1>
-            <p className="text-2xl md:text-4xl text-muted-foreground font-medium">
+            <p className="text-lg sm:text-2xl md:text-3xl text-muted-foreground font-medium">
               Please proceed to {state.tokenCalled.doctor}
             </p>
           </div>
         ) : (
           <div className="text-center text-muted-foreground flex flex-col items-center">
-            <Image src="/logo.png" alt="AMAZ Hospital" width={400} height={120} className="mb-4 object-contain opacity-80" priority />
-            <p className="text-lg md:text-xl">Waiting for next token...</p>
+            <Image src="/logo.png" alt="AMAZ Hospital" width={400} height={120} className="mb-4 object-contain opacity-80 max-w-[280px] sm:max-w-[360px]" priority />
+            <p className="text-base sm:text-lg md:text-xl">Waiting for next token...</p>
           </div>
         )}
       </div>
 
       {/* Right Side: POS Receipt */}
-      <div className="w-full lg:w-1/2 flex-1 lg:h-full bg-background p-4 md:p-8 flex flex-col relative">
-        <div className="flex items-center gap-3 md:gap-4 mb-4 md:mb-8">
-          <div className="w-10 h-10 md:w-12 md:h-12 bg-primary rounded-xl flex items-center justify-center">
-            <Receipt className="w-5 h-5 md:w-6 md:h-6 text-primary-foreground" />
+      <div className="w-full lg:w-1/2 flex-1 lg:h-full bg-background p-3 sm:p-4 lg:p-4 xl:p-6 flex flex-col relative overflow-hidden">
+        <div className="flex items-center gap-2.5 sm:gap-4 mb-2 sm:mb-3 lg:mb-2 xl:mb-4">
+          <div className="w-9 h-9 sm:w-11 sm:h-11 bg-primary rounded-xl flex items-center justify-center">
+            <Receipt className="w-4 h-4 sm:w-5 sm:h-5 text-primary-foreground" />
           </div>
-          <h2 className="text-xl md:text-2xl font-bold text-primary">Your Receipt</h2>
+          <h2 className="text-lg sm:text-xl md:text-2xl font-bold text-primary">Your Receipt</h2>
         </div>
 
         <div className="flex-1 bg-card border border-border rounded-2xl overflow-hidden flex flex-col">
@@ -215,24 +215,24 @@ export default function CustomerDisplayPage() {
               <Table>
                 <TableHeader className="bg-background">
                   <TableRow className="border-border border-b-2">
-                    <TableHead className="text-base md:text-lg py-3 md:py-4">Item</TableHead>
-                    <TableHead className="text-base md:text-lg py-3 md:py-4 text-center">Qty</TableHead>
-                    <TableHead className="text-base md:text-lg py-3 md:py-4 text-right">Amount</TableHead>
+                    <TableHead className="text-sm sm:text-base py-2 sm:py-3">Item</TableHead>
+                    <TableHead className="text-sm sm:text-base py-2 sm:py-3 text-center">Qty</TableHead>
+                    <TableHead className="text-sm sm:text-base py-2 sm:py-3 text-right">Amount</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {displayCart.map((item) => (
                     <TableRow key={item.id} className="border-border">
-                      <TableCell className="text-lg md:text-xl font-medium py-3 md:py-4">{item.name}</TableCell>
-                      <TableCell className="text-lg md:text-xl text-center text-muted-foreground py-3 md:py-4">{item.qty}</TableCell>
-                      <TableCell className="text-lg md:text-xl text-right py-3 md:py-4">LKR {(item.price * item.qty).toFixed(2)}</TableCell>
+                      <TableCell className="text-sm sm:text-base md:text-lg font-medium py-2 sm:py-2.5">{item.name}</TableCell>
+                      <TableCell className="text-sm sm:text-base md:text-lg text-center text-muted-foreground py-2 sm:py-2.5">{item.qty}</TableCell>
+                      <TableCell className="text-sm sm:text-base md:text-lg text-right py-2 sm:py-2.5">LKR {(item.price * item.qty).toFixed(2)}</TableCell>
                     </TableRow>
                   ))}
                   {displayCart.length === 0 && (
                     <TableRow>
-                      <TableCell colSpan={3} className="h-40 md:h-48 text-center text-lg md:text-xl text-muted-foreground">
-                        <div className="flex flex-col items-center gap-3 md:gap-4 justify-center">
-                          <ShoppingBag className="w-10 h-10 md:w-12 md:h-12 opacity-50" />
+                      <TableCell colSpan={3} className="h-32 sm:h-40 md:h-48 text-center text-base sm:text-lg text-muted-foreground">
+                        <div className="flex flex-col items-center gap-2 sm:gap-3 justify-center">
+                          <ShoppingBag className="w-8 h-8 sm:w-10 sm:h-10 opacity-50" />
                           No items scanned yet
                         </div>
                       </TableCell>
@@ -244,18 +244,18 @@ export default function CustomerDisplayPage() {
           )}
 
           {/* Totals Footer */}
-          <div className="bg-background p-4 md:p-8 border-t-2 border-border space-y-3 md:space-y-4">
-            <div className="flex justify-between text-xl md:text-2xl text-muted-foreground">
+          <div className="bg-background p-3 sm:p-4 lg:p-4 xl:p-6 border-t-2 border-border space-y-2 sm:space-y-3">
+            <div className="flex justify-between text-base sm:text-lg xl:text-xl text-muted-foreground">
               <span>Subtotal</span>
               <span>LKR {displaySubtotal.toFixed(2)}</span>
             </div>
             {displayDiscount > 0 ? (
-              <div className="flex justify-between text-xl md:text-2xl text-emerald-500 font-semibold">
+              <div className="flex justify-between text-base sm:text-lg xl:text-xl text-emerald-500 font-semibold">
                 <span>{displayDiscountLabel}</span>
                 <span>- LKR {displayDiscount.toFixed(2)}</span>
               </div>
             ) : null}
-            <div className="flex justify-between text-3xl md:text-5xl font-bold text-primary pt-3 md:pt-4 border-t border-border">
+            <div className="flex justify-between text-2xl sm:text-3xl lg:text-3xl xl:text-4xl font-bold text-primary pt-2 sm:pt-3 border-t border-border">
               <span>Total</span>
               <span>LKR {displayTotal.toFixed(2)}</span>
             </div>
