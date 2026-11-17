@@ -31,6 +31,7 @@ import {
 import { useReactToPrint } from "react-to-print";
 import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
+import { useAuth } from "@/components/providers/AuthProvider";
 import { CartItem, RxMetaPayload } from "../hooks/useCartSync";
 import { ExternalPrescriptionReceipt, ExternalPrescriptionMed } from "./PrintTemplates/ExternalPrescriptionReceipt";
 import { PrescriptionReceipt } from "./PrintTemplates/PrescriptionReceipt";
@@ -109,6 +110,7 @@ export function FrontdeskRxEditModal({
   const [selectedHospitalIds, setSelectedHospitalIds] = useState<Set<string>>(new Set());
   const [draftInvoice, setDraftInvoice] = useState<any>(null);
   const [isLoadingInvoice, setIsLoadingInvoice] = useState(false);
+  const { token } = useAuth();
   const [currentItems, setCurrentItems] = useState<PrescriptionItem[]>([]);
   const [catalogMedicines, setCatalogMedicines] = useState<any[]>([]);
 
@@ -142,9 +144,9 @@ export function FrontdeskRxEditModal({
   // Load pharmacy catalog medicines for autocomplete search
   useEffect(() => {
     if (!isOpen) return;
-    const token = typeof window !== "undefined" ? localStorage.getItem("amaz_token") : null;
+    const activeToken = token;
     fetch(`${process.env.NEXT_PUBLIC_API_URL}/pharmacy/medicines?limit=1000`, {
-      headers: token ? { Authorization: `Bearer ${token}` } : {}
+      headers: activeToken ? { Authorization: `Bearer ${activeToken}` } : {}
     })
       .then(res => res.ok ? res.json() : null)
       .then(data => {
@@ -193,9 +195,9 @@ export function FrontdeskRxEditModal({
     let isMounted = true;
     setIsLoadingInvoice(true);
 
-    const token = typeof window !== "undefined" ? localStorage.getItem("amaz_token") : null;
+    const activeToken = token;
     fetch(`${process.env.NEXT_PUBLIC_API_URL}/billing/invoices?visitId=${prescription.visitId}`, {
-      headers: token ? { Authorization: `Bearer ${token}` } : {}
+      headers: activeToken ? { Authorization: `Bearer ${activeToken}` } : {}
     })
       .then(res => res.ok ? res.json() : null)
       .then(data => {
@@ -438,7 +440,7 @@ export function FrontdeskRxEditModal({
 
     try {
       setIsSubmittingItem(true);
-      const token = typeof window !== "undefined" ? (localStorage.getItem("amaz_token") || localStorage.getItem("token")) : null;
+      const activeToken = token;
 
       const payload = {
         drugName: itemForm.drugName.trim(),

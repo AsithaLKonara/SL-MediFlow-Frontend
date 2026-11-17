@@ -36,76 +36,60 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     const validateSession = async () => {
       try {
-        const storedToken = localStorage.getItem("token");
+        // DEFECT-SEC-03: Never persist sensitive JWT tokens in localStorage.
+        // Purge any legacy/stale JWT stored in localStorage.
+        localStorage.removeItem("token");
+        localStorage.removeItem("amaz_token");
+
         const storedUserStr = localStorage.getItem("user");
-        
-        if (storedToken && storedUserStr) {
-          // Pre-hydrate for immediate UI access
-          setToken(storedToken);
-          const parsedUser = JSON.parse(storedUserStr);
-          setUser(parsedUser);
-          document.cookie = `amaz_token=${storedToken}; path=/; max-age=604800; SameSite=Lax`;
-          document.cookie = `amaz_role=${encodeURIComponent(parsedUser.role)}; path=/; max-age=604800; SameSite=Lax`;
-          setIsLoading(false); // Render UI immediately
-          
-          // Verify with backend silently
-          const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/auth/refresh`, {
-            headers: {
-              Authorization: `Bearer ${storedToken}`
-            },
-            credentials: "include"
-          });
-          
-          if (!res.ok) {
-            throw new Error("Invalid session");
+        if (storedUserStr) {
+          try {
+            setUser(JSON.parse(storedUserStr));
+          } catch {
+            localStorage.removeItem("user");
           }
-          
-          const data = await res.json();
-          setToken(data.token);
-          setUser(data.user);
-          localStorage.setItem("token", data.token);
-          localStorage.setItem("user", JSON.stringify(data.user));
-        } else {
-          // If on a public display/kiosk or auth route with no stored token,
-          // skip probing /auth/refresh to eliminate false-positive 401s and console error spam
-          const isPublicRoute = [
-            "/customer-display",
-            "/login",
-            "/register",
-            "/forgot-password",
-            "/verify-email",
-            "/reports",
-            "/lab-report-preview"
-          ].some(route => pathname?.startsWith(route));
-
-          if (isPublicRoute) {
-            setIsLoading(false);
-            return;
-          }
-
-          // Attempt pure HttpOnly cookie refresh as fallback for protected routes
-          const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/auth/refresh`, {
-            credentials: "include"
-          });
-          
-          if (!res.ok) {
-            throw new Error("No session");
-          }
-          
-          const data = await res.json();
-          setToken(data.token);
-          setUser(data.user);
-          localStorage.setItem("token", data.token);
-          localStorage.setItem("user", JSON.stringify(data.user));
-          document.cookie = `amaz_token=${data.token}; path=/; max-age=604800; SameSite=Lax`;
-          document.cookie = `amaz_role=${encodeURIComponent(data.user.role)}; path=/; max-age=604800; SameSite=Lax`;
         }
+
+        // If on a public display/kiosk or auth route with no stored session,
+        // skip probing /auth/refresh to eliminate false-positive 401s and console error spam
+        const isPublicRoute = [
+          "/customer-display",
+          "/login",
+          "/register",
+          "/forgot-password",
+          "/verify-email",
+          "/reports",
+          "/lab-report-preview"
+        ].some(route => pathname?.startsWith(route));
+
+        if (isPublicRoute) {
+          setIsLoading(false);
+          return;
+        }
+
+        // Attempt pure HttpOnly cookie refresh
+        const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/auth/refresh`, {
+          credentials: "include"
+        });
+        
+        if (!res.ok) {
+          throw new Error("No session");
+        }
+        
+        const data = await res.json();
+        setToken(data.token);
+        setUser(data.user);
+        // Persist only non-sensitive user metadata for instant offline display
+        localStorage.setItem("user", JSON.stringify(data.user));
+        document.cookie = `amaz_token=active; path=/; max-age=604800; SameSite=Lax`;
+        document.cookie = `amaz_role=${encodeURIComponent(data.user.role)}; path=/; max-age=604800; SameSite=Lax`;
       } catch (error: any) {
         if (error.message !== "No session" && error.message !== "Invalid session") {
           console.error("Session validation failed:", error);
         }
         localStorage.removeItem("user");
         localStorage.removeItem("token");
+        localStorage.removeItem("amaz_token");
         document.cookie = "amaz_token=; path=/; max-age=0";
         document.cookie = "amaz_role=; path=/; max-age=0";
         setToken(null);
@@ -116,14 +100,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
 
     validateSession();
-  }, []);
+  }, [pathname]);
 
   const login = (newToken: string, newUser: User) => {
     setToken(newToken);
     setUser(newUser);
-    localStorage.setItem("token", newToken);
+    // DEFECT-SEC-03: Never persist sensitive JWT in localStorage.
+    localStorage.removeItem("token");
+    localStorage.removeItem("amaz_token");
     localStorage.setItem("user", JSON.stringify(newUser));
-    document.cookie = `amaz_token=${newToken}; path=/; max-age=604800; SameSite=Lax`;
+    document.cookie = `amaz_token=active; path=/; max-age=604800; SameSite=Lax`;
     document.cookie = `amaz_role=${encodeURIComponent(newUser.role)}; path=/; max-age=604800; SameSite=Lax`;
   };
 
@@ -156,6 +142,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setToken(null);
     setUser(null);
     localStorage.removeItem("token");
+    localStorage.removeItem("amaz_token");
     localStorage.removeItem("user");
     document.cookie = "amaz_token=; path=/; max-age=0";
     document.cookie = "amaz_role=; path=/; max-age=0";

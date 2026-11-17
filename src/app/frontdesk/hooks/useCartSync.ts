@@ -41,10 +41,9 @@ export function useCartSync(isSender = false) {
   useEffect(() => {
     if (typeof window === "undefined") return;
 
-    const token = localStorage.getItem("amaz_token");
     const baseUrl = process.env.NEXT_PUBLIC_API_URL?.replace('/api', '') || "http://localhost:3001";
     const s = io(baseUrl, {
-      auth: { token }
+      withCredentials: true
     });
     setSocket(s);
 
