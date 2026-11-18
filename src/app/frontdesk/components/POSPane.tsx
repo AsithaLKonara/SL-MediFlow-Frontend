@@ -823,9 +823,6 @@ export function POSPane() {
 
   const handlePaymentMethodSelect = (method: "CASH" | "CARD" | "BANK" | "QR") => {
     setPaymentMethod(method);
-    if ((method === "CASH" || method === "BANK") && (!receivedAmountInput || parseFloat(receivedAmountInput) <= 0)) {
-      setReceivedAmountInput(total > 0 ? total.toString() : "");
-    }
     if (method === "QR") {
       updateState({
         ...state,
@@ -885,7 +882,7 @@ export function POSPane() {
       toast.error("Cart is empty.");
       return;
     }
-    setReceivedAmountInput(total > 0 ? total.toString() : "");
+    setReceivedAmountInput("");
     setIsCheckoutOpen(true);
   };
 
@@ -1597,28 +1594,41 @@ export function POSPane() {
               {(paymentMethod === "CASH" || paymentMethod === "BANK") && (
                 <div className="space-y-2 animate-in slide-in-from-top-2">
                   <div className="flex justify-between items-end">
-                    <label className="text-sm font-medium">Received Amount (LKR)</label>
-                    {receivedAmountInput && (parseFloat(receivedAmountInput) - total >= 0) ? (
+                    <label className="text-sm font-medium">
+                      Received Amount (LKR) <span className="text-destructive">*</span>
+                    </label>
+                    {receivedAmountInput.trim() !== "" && !isNaN(parseFloat(receivedAmountInput)) && (parseFloat(receivedAmountInput) - total >= 0) ? (
                       <div className="text-sm font-bold text-green-600 dark:text-green-500">
                         Balance: LKR {(parseFloat(receivedAmountInput) - total).toFixed(2)}
                       </div>
-                    ) : receivedAmountInput && (parseFloat(receivedAmountInput) - total < 0) ? (
+                    ) : receivedAmountInput.trim() !== "" && !isNaN(parseFloat(receivedAmountInput)) && (parseFloat(receivedAmountInput) - total < 0) ? (
                       <div className="text-sm font-bold text-red-600 dark:text-red-400 animate-pulse">
                         Short by: LKR {(total - parseFloat(receivedAmountInput)).toFixed(2)}
                       </div>
                     ) : null}
                   </div>
                   <Input 
+                    id="input-received-amount"
+                    data-testid="input-received-amount"
                     type="number" 
+                    step="any"
+                    min="0"
                     value={receivedAmountInput} 
                     onChange={(e) => setReceivedAmountInput(e.target.value)}
-                    placeholder={total.toString()} 
+                    placeholder="Enter received amount" 
+                    required
                     className={cn(
                       "text-lg h-12",
-                      receivedAmountInput && (parseFloat(receivedAmountInput) - total < 0) && "border-red-500 focus-visible:ring-red-500 bg-red-50/20 dark:bg-red-950/20 text-red-600 dark:text-red-400"
+                      receivedAmountInput.trim() !== "" && (parseFloat(receivedAmountInput) - total < 0) && "border-red-500 focus-visible:ring-red-500 bg-red-50/20 dark:bg-red-950/20 text-red-600 dark:text-red-400",
+                      !receivedAmountInput.trim() && "border-amber-400/50"
                     )}
                   />
-                  {receivedAmountInput && (parseFloat(receivedAmountInput) - total < 0) && (
+                  {!receivedAmountInput.trim() && (
+                    <p className="text-xs text-amber-600 dark:text-amber-400 font-medium">
+                      * Received amount is mandatory. Please enter the cash received from the patient.
+                    </p>
+                  )}
+                  {receivedAmountInput.trim() !== "" && !isNaN(parseFloat(receivedAmountInput)) && (parseFloat(receivedAmountInput) - total < 0) && (
                     <p className="text-xs text-red-600 dark:text-red-400 font-medium">
                       ⚠️ Insufficient amount. Total is LKR {total.toFixed(2)}, but received LKR {parseFloat(receivedAmountInput).toFixed(2)}. Payment cannot proceed until full payment is received.
                     </p>
@@ -1630,10 +1640,15 @@ export function POSPane() {
 
               <Button 
                 id="btn-complete-payment"
+                data-testid="btn-complete-payment"
                 className="w-full h-12 text-lg" 
                 disabled={
                   (total > 0 && !paymentMethod) || 
-                  (Boolean(receivedAmountInput) && parseFloat(receivedAmountInput) < total)
+                  ((paymentMethod === "CASH" || paymentMethod === "BANK") && total > 0 && (
+                    !receivedAmountInput.trim() || 
+                    isNaN(parseFloat(receivedAmountInput)) || 
+                    parseFloat(receivedAmountInput) < total
+                  ))
                 }
                 isLoading={isProcessing || isCardProcessing}
                 loadingText="Processing..."
@@ -1651,10 +1666,15 @@ export function POSPane() {
 
                   // Enforce strict check on received amount for cash / bank payments
                   if ((activePaymentMethod === "CASH" || activePaymentMethod === "BANK") && total > 0) {
-                    const parsedReceivedVal = receivedAmountInput.trim() !== "" ? parseFloat(receivedAmountInput) : total;
-                    if (isNaN(parsedReceivedVal) || parsedReceivedVal < total) {
-                      const shortage = total - (isNaN(parsedReceivedVal) ? 0 : parsedReceivedVal);
-                      toast.error(`Insufficient amount received! Total is LKR ${total.toFixed(2)}, but received LKR ${(isNaN(parsedReceivedVal) ? 0 : parsedReceivedVal).toFixed(2)}. Short by LKR ${shortage.toFixed(2)}.`);
+                    if (!receivedAmountInput.trim() || isNaN(parseFloat(receivedAmountInput))) {
+                      toast.error("Received amount is mandatory. Please enter the cash received from the patient.");
+                      setIsProcessing(false);
+                      return;
+                    }
+                    const parsedReceivedVal = parseFloat(receivedAmountInput);
+                    if (parsedReceivedVal < total) {
+                      const shortage = total - parsedReceivedVal;
+                      toast.error(`Insufficient amount received! Total is LKR ${total.toFixed(2)}, but received LKR ${parsedReceivedVal.toFixed(2)}. Short by LKR ${shortage.toFixed(2)}.`);
                       setIsProcessing(false);
                       return;
                     }
