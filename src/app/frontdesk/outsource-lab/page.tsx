@@ -76,35 +76,48 @@ function FrontdeskOutsourceLabInner() {
           : (Array.isArray(payload) ? payload : (Array.isArray(data?.items) ? data.items : []));
 
         if (rawItems && rawItems.length > 0) {
-          fetchedItems = rawItems.map((item: any) => ({
-            id: item.id,
-            requestId: item.requestId || item.id,
-            tokenNumber: item.tokenNumber || "LAB-01",
-            bookingReference: item.bookingReference || null,
-            patient: {
-              fullName: item.patient?.fullName || "Patient",
-              phone: item.patient?.phone || "",
-              age: item.patient?.age,
-              gender: item.patient?.gender,
-            },
-            testName: item.testName || "Outsource Test",
-            category: item.category,
-            outsourcedCenter: item.outsourcedCenter || "Asiri Laboratories",
-            basePrice: item.basePrice || item.outsourceCost || 0,
-            hospitalCommission: item.hospitalCommission || item.hospitalMarkup || 0,
-            totalPrice: item.totalPrice || item.customerPrice || ((item.basePrice || item.outsourceCost || 0) + (item.hospitalCommission || item.hospitalMarkup || 0)),
-            profit: item.profit !== undefined ? item.profit : (item.hospitalCommission || item.hospitalMarkup || 0),
-            status: item.status || "SAMPLE_COLLECTED",
-            requestedAt: item.requestedAt || new Date().toISOString(),
-            reportUrl: item.reportUrl,
-            handedOverAt: item.handedOverAt,
-            handedOverBy: item.handedOverBy,
-            outsourcePaid: item.outsourcePaid || false,
-            outsourcePaidAt: item.outsourcePaidAt || null,
-            outsourceReceiptNo: item.outsourceReceiptNo || null,
-            outsourcePaidTo: item.outsourcePaidTo || null,
-            outsourcePaidCost: item.outsourcePaidCost || null,
-          }));
+          fetchedItems = rawItems.map((item: any) => {
+            const rawCommType = (item.commissionType || "").toUpperCase();
+            const isPercent = rawCommType === "PERCENT" || rawCommType === "PERCENTAGE";
+            const cost = item.basePrice || item.outsourceCost || 0;
+            const rate = item.commissionRate !== undefined ? item.commissionRate : (item.hospitalCommission || 0);
+            let comm = item.hospitalCommission || item.hospitalMarkup || 0;
+            if (isPercent && rate > 0 && (!item.hospitalMarkup || item.hospitalMarkup === rate)) {
+              comm = Math.round(((cost * rate) / 100) * 100) / 100;
+            }
+
+            return {
+              id: item.id,
+              requestId: item.requestId || item.id,
+              tokenNumber: item.tokenNumber || "LAB-01",
+              bookingReference: item.bookingReference || null,
+              patient: {
+                fullName: item.patient?.fullName || "Patient",
+                phone: item.patient?.phone || "",
+                age: item.patient?.age,
+                gender: item.patient?.gender,
+              },
+              testName: item.testName || "Outsource Test",
+              category: item.category,
+              outsourcedCenter: item.outsourcedCenter || "Asiri Laboratories",
+              basePrice: cost,
+              commissionType: isPercent ? "PERCENTAGE" : "FLAT",
+              commissionRate: rate,
+              hospitalCommission: comm,
+              totalPrice: item.totalPrice || item.customerPrice || (cost + comm),
+              profit: item.profit !== undefined ? item.profit : comm,
+              status: item.status || "SAMPLE_COLLECTED",
+              requestedAt: item.requestedAt || new Date().toISOString(),
+              reportUrl: item.reportUrl,
+              handedOverAt: item.handedOverAt,
+              handedOverBy: item.handedOverBy,
+              outsourcePaid: item.outsourcePaid || false,
+              outsourcePaidAt: item.outsourcePaidAt || null,
+              outsourceReceiptNo: item.outsourceReceiptNo || null,
+              outsourcePaidTo: item.outsourcePaidTo || null,
+              outsourcePaidCost: item.outsourcePaidCost || null,
+            };
+          });
         }
       }
 
@@ -120,6 +133,12 @@ function FrontdeskOutsourceLabInner() {
               (lr.items || []).forEach((item: any) => {
                 const lt = item.LabTest;
                 if (lt?.isOutsideTest) {
+                  const rawCommType = (lt.commissionType || "").toUpperCase();
+                  const isPercent = rawCommType === "PERCENT" || rawCommType === "PERCENTAGE";
+                  const cost = lt.outsourceCost || item.price || 3500;
+                  const rate = lt.hospitalCommission !== null && lt.hospitalCommission !== undefined ? lt.hospitalCommission : (isPercent ? 20 : 500);
+                  const comm = isPercent ? Math.round(((cost * rate) / 100) * 100) / 100 : rate;
+
                   fetchedItems.push({
                     id: item.id || `${lr.id}-${lt.id}`,
                     requestId: lr.id,
@@ -134,10 +153,12 @@ function FrontdeskOutsourceLabInner() {
                     testName: lt.name,
                     category: lt.category,
                     outsourcedCenter: lt.outsourcedCenter || "Asiri Laboratories",
-                    basePrice: lt.outsourceCost || item.price || 3500,
-                    hospitalCommission: lt.hospitalCommission || 500,
-                    totalPrice: item.price || (lt.outsourceCost || 3500) + (lt.hospitalCommission || 500),
-                    profit: lt.hospitalCommission || 500,
+                    basePrice: cost,
+                    commissionType: isPercent ? "PERCENTAGE" : "FLAT",
+                    commissionRate: rate,
+                    hospitalCommission: comm,
+                    totalPrice: item.price || (cost + comm),
+                    profit: comm,
                     status: (lr.outsourceStatus as any) || (lr.status === "COMPLETED" ? "COMPLETED" : "SAMPLE_COLLECTED"),
                     requestedAt: lr.requestedAt,
                     reportUrl: lr.reportUrl,

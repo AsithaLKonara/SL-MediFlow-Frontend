@@ -206,6 +206,8 @@ export default function OutsourceLabCashoutModal({
         patientName: i.patient.fullName,
         testName: i.testName,
         basePrice: i.basePrice,
+        commissionType: i.commissionType,
+        commissionRate: i.commissionRate,
         hospitalCommission: i.hospitalCommission,
         totalPrice: i.totalPrice,
       }));
@@ -447,10 +449,17 @@ export default function OutsourceLabCashoutModal({
 
                             <div className="text-right">
                               <p className="font-black text-cyan-600">
-                                Rs. {item.basePrice.toLocaleString()}
+                                Rs. {item.basePrice.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                               </p>
-                              <span className="text-[10px] text-emerald-600 font-medium">
-                                Profit: +Rs. {item.hospitalCommission.toLocaleString()}
+                              <span className="text-[10px] text-emerald-600 font-medium" data-testid={`cashout-commission-${item.id}`}>
+                                Profit: +Rs. {item.hospitalCommission.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                {item.commissionType && (item.commissionType.toUpperCase() === "PERCENT" || item.commissionType.toUpperCase() === "PERCENTAGE") ? (
+                                  <span className="text-muted-foreground ml-1">
+                                    ({item.commissionRate !== undefined ? item.commissionRate : ((item.hospitalCommission / (item.basePrice || 1)) * 100).toFixed(0)}%)
+                                  </span>
+                                ) : (
+                                  <span className="text-muted-foreground ml-1">(Flat)</span>
+                                )}
                               </span>
                             </div>
                           </div>

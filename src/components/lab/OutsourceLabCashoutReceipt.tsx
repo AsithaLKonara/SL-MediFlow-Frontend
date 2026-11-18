@@ -8,6 +8,8 @@ export interface OutsourceLabVoucherItem {
   patientName: string;
   testName: string;
   basePrice: number; // Actual lab cost (paid to outsource lab)
+  commissionType?: string;
+  commissionRate?: number;
   hospitalCommission: number; // Retained hospital margin
   totalPrice: number; // Gross patient fee
 }
@@ -126,7 +128,12 @@ export const OutsourceLabCashoutReceipt = React.forwardRef<
               </div>
               <div className="flex justify-between items-center text-[9px] text-neutral-800 mt-0.5 bg-neutral-100 px-1 py-0.5 rounded">
                 <span>Lab Cost: Rs. {item.basePrice.toLocaleString()}</span>
-                <span>Markup: +Rs. {item.hospitalCommission.toLocaleString()}</span>
+                <span>
+                  Markup: +Rs. {item.hospitalCommission.toLocaleString()}
+                  {item.commissionType && (item.commissionType.toUpperCase() === "PERCENT" || item.commissionType.toUpperCase() === "PERCENTAGE")
+                    ? ` (${item.commissionRate !== undefined ? item.commissionRate : ((item.hospitalCommission / (item.basePrice || 1)) * 100).toFixed(0)}%)`
+                    : " (Flat)"}
+                </span>
                 <span className="font-bold">Total: Rs. {item.totalPrice.toLocaleString()}</span>
               </div>
             </div>
