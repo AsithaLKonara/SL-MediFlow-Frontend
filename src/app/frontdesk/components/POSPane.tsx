@@ -280,7 +280,7 @@ export function POSPane() {
     pendingAppointmentPayload?.allAppointments?.find((a: any) => a.department === "CONSULTATION")?.User?.feeType === "UPFRONT"
   );
 
-  // Deduplicate invoice line items across references and certificates
+  // Deduplicate invoice line items across references, certificates, and extra services
   const deduplicatedInvoiceItems = useMemo(() => {
     if (!pendingAppointmentPayload?.invoice?.lineItems) return [];
     let seenConsultation = false;
@@ -296,10 +296,13 @@ export function POSPane() {
         if (seenConsultation) return false;
         seenConsultation = true;
       }
-      if (li.department === "EXTRA_SERVICE" && li.description?.toLowerCase().includes("certificate")) {
-        const certKey = `CERT_${li.description.toLowerCase().replace(/[^a-z0-9]/g, '')}`;
-        if (seenServiceKeys.has(certKey)) return false;
-        seenServiceKeys.add(certKey);
+      if (li.department === "EXTRA_SERVICE" || li.department === "SERVICE" || li.department === "OTHER") {
+        const cleanDesc = (li.description || '').toLowerCase().replace(/^extra service:\s*/i, '').trim();
+        if (cleanDesc) {
+          const serviceKey = `EXS_${cleanDesc.replace(/[^a-z0-9]/g, '')}`;
+          if (seenServiceKeys.has(serviceKey)) return false;
+          seenServiceKeys.add(serviceKey);
+        }
       }
       return true;
     });

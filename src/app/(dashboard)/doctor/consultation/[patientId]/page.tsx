@@ -640,7 +640,6 @@ export default function ConsultationPage() {
         diagnosis,
         clinicalNotes: notes,
         customConsultationFee: selectedFee !== null ? selectedFee : (customDocFee ? Number(customDocFee) : undefined),
-        extraServices: selectedExtraServices,
         items: addedDrugs.map(d => {
           const doseQty = calculateDispenseQuantity(d);
           const stockQty = calculateStockUnits(doseQty, d.packSize ?? 1, d.unit);
