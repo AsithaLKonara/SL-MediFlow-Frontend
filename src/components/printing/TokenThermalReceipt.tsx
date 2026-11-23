@@ -1,6 +1,7 @@
 import React from "react";
 import Barcode from "react-barcode";
 import { get10DigitBarcode } from "@/lib/barcode";
+import { formatAgeDisplay, formatAgePill } from "@/lib/patientAgeUtils";
 
 export interface ThermalTokenItem {
   id?: string;
@@ -164,7 +165,7 @@ export const TokenThermalReceipt = React.forwardRef<HTMLDivElement, TokenThermal
                       <span className="font-bold">Patient:</span>
                       <span className="text-right max-w-[170px] truncate">
                         {token.patientName}
-                        {token.patientAge ? ` (${token.patientAge}y)` : ""}
+                        {token.patientAge ? formatAgePill(token.patientAge) : ""}
                       </span>
                     </div>
                   )}
@@ -172,7 +173,7 @@ export const TokenThermalReceipt = React.forwardRef<HTMLDivElement, TokenThermal
                   {token.patientAge && (
                     <div className="flex justify-between items-start">
                       <span className="font-bold">Age:</span>
-                      <span className="text-right font-semibold">{token.patientAge} yrs</span>
+                      <span className="text-right font-semibold">{formatAgeDisplay(token.patientAge)}</span>
                     </div>
                   )}
 

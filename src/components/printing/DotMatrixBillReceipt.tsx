@@ -1,18 +1,23 @@
 import React from "react";
 import Barcode from "react-barcode";
 import { get10DigitBarcode } from "@/lib/barcode";
+import { formatAgePill } from "@/lib/patientAgeUtils";
 
 export interface DotMatrixBillItem {
   id?: string;
   name?: string;
   description?: string;
-  qty?: number;
-  quantity?: number;
+  qty?: number | string;
+  quantity?: number | string;
   price?: number;
   unitPrice?: number;
   total?: number;
   department?: string;
   isMedicine?: boolean;
+  isSyrup?: boolean;
+  syrupVolumeMl?: number;
+  syrupPricePerMl?: number;
+  syrupLineTotal?: number;
 }
 
 export interface DotMatrixReceiptData {
@@ -87,9 +92,11 @@ export const DotMatrixBillReceipt = React.forwardRef<HTMLDivElement, DotMatrixBi
     const totalMedicines = medItems.reduce(
       (acc, item) =>
         acc +
-        (item.total ||
-          (item.qty || item.quantity || 1) * (item.price || item.unitPrice || 0) ||
-          0),
+        (item.isSyrup && item.syrupLineTotal != null
+          ? item.syrupLineTotal
+          : item.total ||
+            (Number(item.qty) || Number(item.quantity) || 1) * (item.price || item.unitPrice || 0) ||
+            0),
       0
     );
 
@@ -187,7 +194,7 @@ export const DotMatrixBillReceipt = React.forwardRef<HTMLDivElement, DotMatrixBi
               <span className="font-bold">Patient:</span>
               <span className="font-semibold truncate max-w-[170px]">
                 {receiptData.patientName || "Walk-in Patient"}
-                {receiptData.patientAge ? ` (${receiptData.patientAge}y)` : ""}
+                {receiptData.patientAge ? formatAgePill(receiptData.patientAge) : ""}
               </span>
             </div>
             {receiptData.doctorName && (
@@ -224,9 +231,15 @@ export const DotMatrixBillReceipt = React.forwardRef<HTMLDivElement, DotMatrixBi
               <tbody>
                 {(receiptData.items || []).map((item, idx) => {
                   const desc = item.name || item.description || "Service/Item";
-                  const qty = item.qty ?? item.quantity ?? 1;
-                  const price = item.price ?? item.unitPrice ?? 0;
-                  const lineTotal = item.total ?? price * qty;
+                  const qty = item.isSyrup && item.syrupVolumeMl
+                    ? `${item.syrupVolumeMl} ml`
+                    : (item.qty ?? item.quantity ?? 1);
+                  const price = item.isSyrup && item.syrupPricePerMl != null
+                    ? item.syrupPricePerMl
+                    : (item.price ?? item.unitPrice ?? 0);
+                  const lineTotal = item.isSyrup && item.syrupLineTotal != null
+                    ? item.syrupLineTotal
+                    : (item.total ?? (typeof qty === 'number' ? price * qty : price));
                   const isPharmacy = isMedicineItem(item);
 
                   return (

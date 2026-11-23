@@ -1,5 +1,6 @@
 import React from "react";
 import Barcode from "react-barcode";
+import { formatAgeDisplay, formatAgePill } from "@/lib/patientAgeUtils";
 
 export const TokenReceipt = React.forwardRef<HTMLDivElement, {
   tokenId?: string;
@@ -60,14 +61,14 @@ export const TokenReceipt = React.forwardRef<HTMLDivElement, {
             <span className="font-bold">Patient:</span>
             <span className="max-w-[150px] truncate">
               {patientName}
-              {patientAge ? ` (${patientAge}y)` : ""}
+              {patientAge ? formatAgePill(patientAge) : ""}
             </span>
           </div>
         )}
         {patientAge && (
           <div className="flex justify-between">
             <span className="font-bold">Age:</span>
-            <span>{patientAge} yrs</span>
+            <span>{formatAgeDisplay(patientAge)}</span>
           </div>
         )}
         <div className="flex justify-between">

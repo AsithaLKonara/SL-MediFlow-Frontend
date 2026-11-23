@@ -26,7 +26,9 @@ import {
   X,
   Plus,
   Search,
-  Loader2
+  Loader2,
+  Pencil,
+  Trash2
 } from "lucide-react";
 import { useReactToPrint } from "react-to-print";
 import { toast } from "sonner";
@@ -35,7 +37,14 @@ import { useAuth } from "@/components/providers/AuthProvider";
 import { CartItem, RxMetaPayload } from "../hooks/useCartSync";
 import { ExternalPrescriptionReceipt, ExternalPrescriptionMed } from "./PrintTemplates/ExternalPrescriptionReceipt";
 import { PrescriptionReceipt } from "./PrintTemplates/PrescriptionReceipt";
-import { calculateDispenseQuantity, calculateStockUnits, formatDispenseLabel } from "@/lib/prescriptionUtils";
+import {
+  calculateDispenseQuantity,
+  calculateStockUnits,
+  formatDispenseLabel,
+  isSyrupMedication,
+  getSyrupPerMlPrice,
+  calculateSyrupLineItem,
+} from "@/lib/prescriptionUtils";
 import {
   PRESCRIPTION_ROUTES,
   PRESCRIPTION_FREQUENCIES,
@@ -49,9 +58,14 @@ export interface PrescriptionItem {
   id: string;
   medicineId: string | null;
   drugName: string;
+  strength?: string;
+  route?: string;
+  dosageAmount?: string;
+  doseUnit?: string;
   dosage?: string;
   frequency?: string;
   duration?: string;
+  quantity?: number;
   instructions?: string;
   dispenseQty: number | null;
   totalStock?: number;
@@ -60,6 +74,7 @@ export interface PrescriptionItem {
     id: string;
     name: string;
     unit?: string;
+    form?: string;
     packSize?: number;
     stockBatches?: { unitPrice: number; currentQuantity?: number }[];
   } | null;
@@ -132,6 +147,22 @@ export function FrontdeskRxEditModal({
   });
   const [isDrugDropdownOpen, setIsDrugDropdownOpen] = useState(false);
 
+  // Edit Medicine Form State
+  const [editingItem, setEditingItem] = useState<PrescriptionItem | null>(null);
+  const [isEditMedOpen, setIsEditMedOpen] = useState(false);
+  const [isUpdatingItem, setIsUpdatingItem] = useState(false);
+  const [editForm, setEditForm] = useState({
+    drugName: "",
+    strength: "",
+    route: "ORAL",
+    frequency: "OD",
+    dosageAmount: "1",
+    doseUnit: "tablet(s)",
+    duration: "3 days",
+    quantity: "",
+    instructions: ""
+  });
+
   // Sync current items whenever modal opens or prescription changes
   useEffect(() => {
     if (prescription?.items) {
@@ -186,36 +217,35 @@ export function FrontdeskRxEditModal({
   });
 
   // Fetch visit draft invoice (for lab tests and extra services under the master barcode)
-  useEffect(() => {
-    if (!prescription?.visitId || !isOpen) {
+  const fetchDraftInvoice = useCallback(async () => {
+    if (!prescription?.visitId) {
       setDraftInvoice(null);
       return;
     }
 
-    let isMounted = true;
     setIsLoadingInvoice(true);
-
-    const activeToken = token;
-    fetch(`${process.env.NEXT_PUBLIC_API_URL}/billing/invoices?visitId=${prescription.visitId}`, {
-      headers: activeToken ? { Authorization: `Bearer ${activeToken}` } : {}
-    })
-      .then(res => res.ok ? res.json() : null)
-      .then(data => {
-        if (isMounted && data && data.status === "DRAFT") {
+    try {
+      const activeToken = token;
+      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/billing/invoices?visitId=${prescription.visitId}`, {
+        headers: activeToken ? { Authorization: `Bearer ${activeToken}` } : {}
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (data && data.status === "DRAFT") {
           setDraftInvoice(data);
         }
-      })
-      .catch(err => {
-        console.error("Failed to fetch visit invoice in Rx modal:", err);
-      })
-      .finally(() => {
-        if (isMounted) setIsLoadingInvoice(false);
-      });
+      }
+    } catch (err) {
+      console.error("Failed to fetch visit invoice in Rx modal:", err);
+    } finally {
+      setIsLoadingInvoice(false);
+    }
+  }, [prescription?.visitId, token]);
 
-    return () => {
-      isMounted = false;
-    };
-  }, [prescription?.visitId, isOpen]);
+  useEffect(() => {
+    if (!isOpen) return;
+    fetchDraftInvoice();
+  }, [isOpen, fetchDraftInvoice]);
 
   // Segregate items into Hospital In-Stock vs External / Non-Inventory
   const { hospitalItems, externalItems } = useMemo(() => {
@@ -290,10 +320,21 @@ export function FrontdeskRxEditModal({
   
   const selectedPharmacyItems = hospitalItems.filter(i => selectedHospitalIds.has(i.id));
   const pharmacySubtotal = selectedPharmacyItems.reduce((sum, item) => {
-    const unitPrice = item.unitPrice ?? item.medicine?.stockBatches?.[0]?.unitPrice ?? 0;
+    const bottlePrice = item.unitPrice ?? item.medicine?.stockBatches?.[0]?.unitPrice ?? 0;
     const doseQty = item.dispenseQty || calculateDispenseQuantity(item) || 1;
-    const stockQty = calculateStockUnits(doseQty, item.medicine?.packSize ?? 1);
-    return sum + (unitPrice * stockQty);
+    const packSize = item.medicine?.packSize ?? 1;
+    const isSyrup = isSyrupMedication({
+      form: item.medicine?.form,
+      unit: item.medicine?.unit,
+      doseUnit: item.doseUnit,
+      packSize,
+    });
+    if (isSyrup) {
+      const lineItem = calculateSyrupLineItem(doseQty, bottlePrice, packSize);
+      return sum + lineItem.lineTotal;
+    }
+    const stockQty = calculateStockUnits(doseQty, packSize);
+    return sum + (bottlePrice * stockQty);
   }, 0);
 
   const labSubtotal = invoiceLabItems.reduce((sum: number, li: any) => sum + (Number(li.total) || 0), 0);
@@ -305,14 +346,40 @@ export function FrontdeskRxEditModal({
     const selectedItems = hospitalItems.filter(i => selectedHospitalIds.has(i.id));
 
     const cartItems: CartItem[] = selectedItems.map(item => {
-      const unitPrice = item.unitPrice ?? item.medicine?.stockBatches?.[0]?.unitPrice ?? 0;
+      const bottlePrice = item.unitPrice ?? item.medicine?.stockBatches?.[0]?.unitPrice ?? 0;
       const doseQty = item.dispenseQty || calculateDispenseQuantity(item) || 1;
-      const stockQty = calculateStockUnits(doseQty, item.medicine?.packSize ?? 1);
+      const packSize = item.medicine?.packSize ?? 1;
+      const isSyrup = isSyrupMedication({
+        form: item.medicine?.form,
+        unit: item.medicine?.unit,
+        doseUnit: item.doseUnit,
+        packSize,
+      });
+
+      if (isSyrup) {
+        const lineItem = calculateSyrupLineItem(doseQty, bottlePrice, packSize);
+        return {
+          id: item.medicine!.id,
+          name: item.medicine!.name,
+          qty: lineItem.volumeMl,
+          price: lineItem.pricePerMl,
+          dosage: item.dosage,
+          frequency: item.frequency,
+          duration: item.duration,
+          instructions: item.instructions,
+          isSyrup: true,
+          syrupVolumeMl: lineItem.volumeMl,
+          syrupPricePerMl: lineItem.pricePerMl,
+          syrupLineTotal: lineItem.lineTotal,
+        };
+      }
+
+      const stockQty = calculateStockUnits(doseQty, packSize);
       return {
         id: item.medicine!.id,
         name: item.medicine!.name,
         qty: stockQty,
-        price: unitPrice,
+        price: bottlePrice,
         dosage: item.dosage,
         frequency: item.frequency,
         duration: item.duration,
@@ -493,11 +560,173 @@ export function FrontdeskRxEditModal({
         instructions: ""
       });
       setIsAddMedOpen(false);
+
+      // Trigger invoice recalculation
+      fetchDraftInvoice();
     } catch (err: any) {
       console.error("Failed to add prescription item:", err);
       toast.error(err.message || "Failed to add medication item");
     } finally {
       setIsSubmittingItem(false);
+    }
+  };
+
+  // Real-time calculations for Edit Medicine form
+  const editCalculatedDoseQty = useMemo(() => {
+    return calculateDispenseQuantity({
+      dosageAmount: editForm.dosageAmount,
+      frequency: editForm.frequency,
+      duration: editForm.duration,
+      quantity: editForm.quantity ? Number(editForm.quantity) : null
+    });
+  }, [editForm.dosageAmount, editForm.frequency, editForm.duration, editForm.quantity]);
+
+  const editSelectedCatalogMed = useMemo(() => {
+    if (editingItem?.medicineId) {
+      return catalogMedicines.find(m => m.id === editingItem.medicineId);
+    }
+    if (!editForm.drugName) return null;
+    return catalogMedicines.find(m => m.name.toLowerCase() === editForm.drugName.trim().toLowerCase());
+  }, [editingItem?.medicineId, editForm.drugName, catalogMedicines]);
+
+  const editCalculatedStockUnits = useMemo(() => {
+    return calculateStockUnits(editCalculatedDoseQty, editSelectedCatalogMed?.packSize ?? 1, editSelectedCatalogMed?.unit);
+  }, [editCalculatedDoseQty, editSelectedCatalogMed]);
+
+  const handleOpenEdit = (item: PrescriptionItem, e: React.MouseEvent) => {
+    e.stopPropagation();
+    setEditingItem(item);
+
+    let defaultDosageAmount = item.dosageAmount || "1";
+    let defaultDoseUnit = item.doseUnit || "tablet(s)";
+    if (!item.dosageAmount && item.dosage) {
+      const parts = item.dosage.trim().split(" ");
+      if (parts.length > 0 && !isNaN(Number(parts[0]))) {
+        defaultDosageAmount = parts[0];
+        if (parts.length > 1) {
+          defaultDoseUnit = parts.slice(1).join(" ");
+        }
+      }
+    }
+
+    setEditForm({
+      drugName: item.drugName || item.medicine?.name || "",
+      strength: item.strength || "",
+      route: item.route || "ORAL",
+      frequency: item.frequency || "OD",
+      dosageAmount: defaultDosageAmount,
+      doseUnit: defaultDoseUnit,
+      duration: item.duration || "3 days",
+      quantity: item.quantity != null ? String(item.quantity) : (item.dispenseQty != null ? String(item.dispenseQty) : ""),
+      instructions: item.instructions || ""
+    });
+    setIsEditMedOpen(true);
+  };
+
+  const handleSaveEditItem = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingItem || !prescription?.id) return;
+    if (!editForm.drugName.trim()) {
+      toast.error("Please enter a medication name.");
+      return;
+    }
+
+    try {
+      setIsUpdatingItem(true);
+      const activeToken = token;
+
+      const payload = {
+        drugName: editForm.drugName.trim(),
+        strength: editForm.strength.trim() || undefined,
+        route: editForm.route,
+        frequency: editForm.frequency,
+        dosageAmount: editForm.dosageAmount.trim() || "1",
+        doseUnit: editForm.doseUnit || "tablet(s)",
+        dosage: `${editForm.dosageAmount.trim() || "1"} ${editForm.doseUnit || "tablet(s)"}`,
+        duration: editForm.duration.trim() || undefined,
+        quantity: editForm.quantity ? parseInt(editForm.quantity, 10) : editCalculatedDoseQty,
+        dispenseQty: editCalculatedDoseQty,
+        instructions: editForm.instructions.trim() || undefined
+      };
+
+      const res = await fetch(
+        `${process.env.NEXT_PUBLIC_API_URL}/prescriptions/${prescription.id}/items/${editingItem.id}`,
+        {
+          method: "PUT",
+          headers: {
+            "Content-Type": "application/json",
+            ...(activeToken ? { Authorization: `Bearer ${activeToken}` } : {})
+          },
+          body: JSON.stringify(payload)
+        }
+      );
+
+      if (!res.ok) {
+        const errJson = await res.json().catch(() => ({}));
+        throw new Error(errJson.error || "Failed to update medication item");
+      }
+
+      const updatedRaw = await res.json();
+      const updatedItem: PrescriptionItem = updatedRaw?.data || updatedRaw;
+
+      // Update local currentItems
+      setCurrentItems(prev =>
+        prev.map(it => (it.id === editingItem.id ? { ...it, ...updatedItem } : it))
+      );
+
+      toast.success(`Updated ${updatedItem.drugName || editForm.drugName}.`);
+      setIsEditMedOpen(false);
+      setEditingItem(null);
+
+      // Trigger invoice recalculation
+      fetchDraftInvoice();
+    } catch (err: any) {
+      console.error("Failed to update prescription item:", err);
+      toast.error(err.message || "Failed to update medication item");
+    } finally {
+      setIsUpdatingItem(false);
+    }
+  };
+
+  const handleDeleteItem = async (itemId: string, drugName: string, e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (!prescription?.id) return;
+    if (!confirm(`Are you sure you want to remove "${drugName}" from this prescription?`)) {
+      return;
+    }
+
+    try {
+      const activeToken = token;
+      const res = await fetch(
+        `${process.env.NEXT_PUBLIC_API_URL}/prescriptions/${prescription.id}/items/${itemId}`,
+        {
+          method: "DELETE",
+          headers: {
+            ...(activeToken ? { Authorization: `Bearer ${activeToken}` } : {})
+          }
+        }
+      );
+
+      if (!res.ok) {
+        const errJson = await res.json().catch(() => ({}));
+        throw new Error(errJson.error || "Failed to delete medication item");
+      }
+
+      // Remove from currentItems and selectedHospitalIds
+      setCurrentItems(prev => prev.filter(it => it.id !== itemId));
+      setSelectedHospitalIds(prev => {
+        const next = new Set(prev);
+        next.delete(itemId);
+        return next;
+      });
+
+      toast.success(`Removed "${drugName}" from prescription.`);
+
+      // Trigger invoice recalculation
+      fetchDraftInvoice();
+    } catch (err: any) {
+      console.error("Failed to delete prescription item:", err);
+      toast.error(err.message || "Failed to delete medication item");
     }
   };
 
@@ -610,7 +839,7 @@ export function FrontdeskRxEditModal({
                     return (
                       <div
                         key={item.id}
-                        className="py-2.5 px-3 rounded-lg border border-border/70 bg-card hover:bg-muted/10 transition-colors"
+                        className="py-2.5 px-3 rounded-lg border border-border/70 bg-card hover:bg-muted/10 transition-colors group"
                       >
                         <div className="flex items-center justify-between gap-2">
                           <div className="flex items-center gap-2 min-w-0 flex-1">
@@ -624,9 +853,31 @@ export function FrontdeskRxEditModal({
                               </span>
                             )}
                           </div>
-                          <span className="text-xs font-mono font-bold px-2 py-0.5 rounded bg-muted text-foreground border border-border shrink-0">
-                            QTY {qtyLabel}
-                          </span>
+                          <div className="flex items-center gap-2 shrink-0">
+                            <span className="text-xs font-mono font-bold px-2 py-0.5 rounded bg-muted text-foreground border border-border shrink-0">
+                              QTY {qtyLabel}
+                            </span>
+                            <div className="flex items-center gap-1 shrink-0 ml-1">
+                              <button
+                                type="button"
+                                data-testid={`btn-edit-item-${item.id}`}
+                                onClick={(e) => handleOpenEdit(item, e)}
+                                className="p-1 rounded hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
+                                title="Edit medicine"
+                              >
+                                <Pencil className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                data-testid={`btn-delete-item-${item.id}`}
+                                onClick={(e) => handleDeleteItem(item.id, item.drugName, e)}
+                                className="p-1 rounded hover:bg-red-500/10 text-muted-foreground hover:text-red-600 dark:hover:text-red-400 transition-colors"
+                                title="Remove medicine"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          </div>
                         </div>
                         {clinical && (
                           <div className="text-xs text-muted-foreground mt-0.5 sm:hidden pl-3.5">
@@ -695,10 +946,27 @@ export function FrontdeskRxEditModal({
                 {hospitalItems.map((item) => {
                   const isChecked = selectedHospitalIds.has(item.id);
                   const doseQty = item.dispenseQty || calculateDispenseQuantity(item) || 1;
-                  const stockQty = calculateStockUnits(doseQty, item.medicine?.packSize ?? 1);
-                  const qtyLabel = formatDispenseLabel(stockQty, item.medicine?.unit);
-                  const unitPrice = item.unitPrice ?? item.medicine?.stockBatches?.[0]?.unitPrice ?? 0;
-                  const lineTotal = unitPrice * stockQty;
+                  const packSize = item.medicine?.packSize ?? 1;
+                  const bottlePrice = item.unitPrice ?? item.medicine?.stockBatches?.[0]?.unitPrice ?? 0;
+                  const isSyrup = isSyrupMedication({
+                    form: item.medicine?.form,
+                    unit: item.medicine?.unit,
+                    doseUnit: item.doseUnit,
+                    packSize,
+                  });
+                  let qtyLabel: string;
+                  let lineTotal: number;
+                  let unitPriceDisplay: string | undefined;
+                  if (isSyrup) {
+                    const syrupLine = calculateSyrupLineItem(doseQty, bottlePrice, packSize);
+                    qtyLabel = syrupLine.qtyLabel;
+                    lineTotal = syrupLine.lineTotal;
+                    unitPriceDisplay = syrupLine.unitPriceLabel;
+                  } else {
+                    const stockQty = calculateStockUnits(doseQty, packSize);
+                    qtyLabel = formatDispenseLabel(stockQty, item.medicine?.unit);
+                    lineTotal = bottlePrice * stockQty;
+                  }
                   const clinical = formatClinicalSummary(item);
 
                   return (
@@ -731,9 +999,34 @@ export function FrontdeskRxEditModal({
                           <span className="text-xs font-mono font-bold px-2 py-0.5 rounded bg-primary/10 text-primary border border-primary/20">
                             QTY {qtyLabel}
                           </span>
+                          {unitPriceDisplay && (
+                            <span className="text-[10px] text-muted-foreground font-mono">
+                              {unitPriceDisplay}
+                            </span>
+                          )}
                           <span className="font-mono font-bold text-xs text-foreground min-w-[70px] text-right">
                             LKR {lineTotal.toFixed(2)}
                           </span>
+                          <div className="flex items-center gap-1 shrink-0 ml-1">
+                            <button
+                              type="button"
+                              data-testid={`btn-edit-item-${item.id}`}
+                              onClick={(e) => handleOpenEdit(item, e)}
+                              className="p-1 rounded hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
+                              title="Edit medicine"
+                            >
+                              <Pencil className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              data-testid={`btn-delete-item-${item.id}`}
+                              onClick={(e) => handleDeleteItem(item.id, item.drugName, e)}
+                              className="p-1 rounded hover:bg-red-500/10 text-muted-foreground hover:text-red-600 dark:hover:text-red-400 transition-colors"
+                              title="Remove medicine"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
                         </div>
                       </div>
                       {clinical && (
@@ -1097,6 +1390,209 @@ export function FrontdeskRxEditModal({
               <Button type="submit" disabled={isSubmittingItem} className="gap-2 bg-primary text-primary-foreground font-semibold">
                 {isSubmittingItem && <Loader2 className="w-4 h-4 animate-spin" />}
                 Add to Prescription
+              </Button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Edit Medication Dialog */}
+      <Dialog open={isEditMedOpen} onOpenChange={(open) => {
+        setIsEditMedOpen(open);
+        if (!open) setEditingItem(null);
+      }}>
+        <DialogContent className="sm:max-w-[560px] max-h-[92vh] overflow-y-auto" data-testid="dialog-edit-medicine">
+          <DialogHeader>
+            <DialogTitle className="text-lg font-bold flex items-center gap-2">
+              <Pencil className="w-5 h-5 text-primary" />
+              Edit Prescribed Medicine
+            </DialogTitle>
+          </DialogHeader>
+
+          <form onSubmit={handleSaveEditItem} className="space-y-4 py-2">
+            {/* Medication Name */}
+            <div className="space-y-1.5">
+              <label className="block text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                Medication Name *
+              </label>
+              <Input
+                data-testid="input-edit-drug-name"
+                placeholder="Medication name..."
+                value={editForm.drugName}
+                onChange={(e) => setEditForm(prev => ({ ...prev, drugName: e.target.value }))}
+                className="bg-background"
+                required
+              />
+            </div>
+
+            {/* Strength and Route of Administration */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="space-y-1.5">
+                <label className="block text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                  Strength
+                </label>
+                <Input
+                  data-testid="input-edit-strength"
+                  placeholder="e.g. 500mg, 10mg, 2.5ml"
+                  value={editForm.strength}
+                  onChange={e => setEditForm(prev => ({ ...prev, strength: e.target.value }))}
+                  className="bg-background"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="block text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                  Route of Administration *
+                </label>
+                <select
+                  data-testid="select-edit-route"
+                  value={editForm.route}
+                  onChange={e => setEditForm(prev => ({ ...prev, route: e.target.value }))}
+                  className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm focus:outline-none focus:ring-1 focus:ring-ring font-medium"
+                >
+                  {PRESCRIPTION_ROUTES.map(r => (
+                    <option key={r.code} value={r.code}>
+                      {r.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            {/* Prescription Frequency & Dose Per Administration */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="space-y-1.5">
+                <label className="block text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                  Prescription Frequency *
+                </label>
+                <select
+                  data-testid="select-edit-frequency"
+                  value={editForm.frequency}
+                  onChange={e => setEditForm(prev => ({ ...prev, frequency: e.target.value }))}
+                  className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm focus:outline-none focus:ring-1 focus:ring-ring font-medium"
+                >
+                  {PRESCRIPTION_FREQUENCIES.map(f => (
+                    <option key={f.code} value={f.code}>
+                      {f.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="block text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                  Dose Per Administration *
+                </label>
+                <div className="flex gap-2">
+                  <Input
+                    data-testid="input-edit-dosage-amount"
+                    placeholder="1"
+                    value={editForm.dosageAmount}
+                    onChange={e => setEditForm(prev => ({ ...prev, dosageAmount: e.target.value }))}
+                    className="bg-background w-20 text-center font-semibold"
+                    required
+                  />
+                  <select
+                    data-testid="select-edit-dose-unit"
+                    value={editForm.doseUnit}
+                    onChange={e => setEditForm(prev => ({ ...prev, doseUnit: e.target.value }))}
+                    className="flex h-10 flex-1 rounded-md border border-input bg-background px-3 py-2 text-xs shadow-sm focus:outline-none focus:ring-1 focus:ring-ring font-medium"
+                  >
+                    {DOSE_UNITS.map(u => (
+                      <option key={u} value={u}>
+                        {u}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            {/* Duration and Quantity Override */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="space-y-1.5">
+                <label className="block text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                  Duration
+                </label>
+                <Input
+                  data-testid="input-edit-duration"
+                  placeholder="3 days"
+                  value={editForm.duration}
+                  onChange={e => setEditForm(prev => ({ ...prev, duration: e.target.value }))}
+                  className="bg-background"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="block text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                  Quantity Override
+                </label>
+                <Input
+                  data-testid="input-edit-quantity"
+                  type="number"
+                  min="1"
+                  placeholder="Auto"
+                  value={editForm.quantity}
+                  onChange={e => setEditForm(prev => ({ ...prev, quantity: e.target.value }))}
+                  className="bg-background font-mono"
+                />
+              </div>
+            </div>
+
+            {/* Calculated Dispense Summary */}
+            <div className="p-3 bg-muted/40 border border-border rounded-lg flex items-center justify-between gap-4">
+              <div>
+                <span className="text-xs font-bold text-foreground block">
+                  Calculated Dispense Quantity:{" "}
+                  <span className="font-mono text-primary font-black text-sm" data-testid="edit-calculated-units">
+                    {editCalculatedStockUnits} units
+                  </span>
+                </span>
+                <span className="text-[11px] text-muted-foreground">
+                  {editForm.frequency === "STAT"
+                    ? "STAT is a one-time immediate dose."
+                    : editForm.frequency === "EOD"
+                    ? "EOD calculates alternate days schedule."
+                    : "Standard clinical duration schedule."}
+                </span>
+              </div>
+            </div>
+
+            {/* Clinical / Patient Instructions */}
+            <div className="space-y-1.5">
+              <label className="block text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                Clinical / Patient Instructions
+              </label>
+              <Input
+                data-testid="input-edit-instructions"
+                placeholder="e.g. Take after food with warm water"
+                value={editForm.instructions}
+                onChange={e => setEditForm(prev => ({ ...prev, instructions: e.target.value }))}
+                className="bg-background text-sm"
+              />
+            </div>
+
+            <div className="flex items-center justify-end gap-3 pt-3 border-t">
+              <Button
+                type="button"
+                variant="outline"
+                data-testid="btn-cancel-edit-item"
+                onClick={() => {
+                  setIsEditMedOpen(false);
+                  setEditingItem(null);
+                }}
+                disabled={isUpdatingItem}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                data-testid="btn-save-edit-item"
+                disabled={isUpdatingItem}
+                className="gap-2 bg-primary text-primary-foreground font-semibold"
+              >
+                {isUpdatingItem && <Loader2 className="w-4 h-4 animate-spin" />}
+                Save Changes
               </Button>
             </div>
           </form>

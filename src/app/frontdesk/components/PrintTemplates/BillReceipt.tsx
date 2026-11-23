@@ -1,5 +1,6 @@
 import React, { forwardRef } from 'react';
 import Barcode from 'react-barcode';
+import { formatAgeDisplay, formatAgePill } from "@/lib/patientAgeUtils";
 
 export interface BillReceiptProps {
   queueNumber: string;
@@ -65,12 +66,12 @@ export const BillReceipt = forwardRef<HTMLDivElement, BillReceiptProps>(
         <div className="space-y-1 mb-4 text-sm border-b-2 border-dashed border-black pb-4">
           <div className="flex justify-between">
             <span className="font-bold">Patient:</span>
-            <span>{patientName}{patientAge ? ` (${patientAge}y)` : ""}</span>
+            <span>{patientName}{patientAge ? formatAgePill(patientAge) : ""}</span>
           </div>
           {patientAge && (
             <div className="flex justify-between">
               <span className="font-bold">Age:</span>
-              <span>{patientAge} yrs</span>
+              <span>{formatAgeDisplay(patientAge)}</span>
             </div>
           )}
           {doctorName && (

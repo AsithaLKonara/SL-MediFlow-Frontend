@@ -16,6 +16,11 @@ export type CartItem = {
   packSize?: number;
   department?: string;
   isNewAddition?: boolean;
+  /** Syrup/liquid pricing fields */
+  isSyrup?: boolean;
+  syrupVolumeMl?: number;
+  syrupPricePerMl?: number;
+  syrupLineTotal?: number;
 };
 
 export type SyncState = {
@@ -86,6 +91,8 @@ export type TokenPayload = {
   gender?: string;
   patientName: string;
   patientPhone: string;
+  age?: string;
+  patientAge?: string | number;
   ageFallback?: number;
   doctorId: string | null;
   doctorName?: string;

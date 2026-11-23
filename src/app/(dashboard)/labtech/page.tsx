@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Microscope, FileCheck, Clock, AlertTriangle, FlaskConical, Search, ArrowRight, TrendingUp, TrendingDown, FileText, ActivitySquare, ScanBarcode, Building2, Settings2 } from "lucide-react";
+import { Microscope, FileCheck, Clock, AlertTriangle, FlaskConical, Search, ArrowRight, TrendingUp, TrendingDown, FileText, ActivitySquare, ScanBarcode, Building2, Settings2, Phone, Barcode } from "lucide-react";
 import Link from "next/link";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
@@ -34,8 +34,29 @@ interface Metrics {
     statusDistribution: { name: string; value: number }[];
   };
   tables: {
-    urgentRequests: { id: string; patientName: string; doctor: string; tests: string[]; priority: string; status: string; requestedAt: string }[];
-    recentPublished: { id: string; patientName: string; doctor: string; tests: string[]; reportUrl: string | null; requestedAt: string }[];
+    urgentRequests: {
+      id: string;
+      tokenNumber?: string | null;
+      barcode?: string | null;
+      patientPhone?: string | null;
+      patientName: string;
+      doctor: string;
+      tests: string[];
+      priority: string;
+      status: string;
+      requestedAt: string;
+    }[];
+    recentPublished: {
+      id: string;
+      tokenNumber?: string | null;
+      barcode?: string | null;
+      patientPhone?: string | null;
+      patientName: string;
+      doctor: string;
+      tests: string[];
+      reportUrl: string | null;
+      requestedAt: string;
+    }[];
   };
 }
 
@@ -679,8 +700,21 @@ export default function LabTechOverview() {
                   key={req.id} 
                   className="flex items-center justify-between p-3.5 rounded-lg border border-red-200/80 bg-red-50/60 hover:bg-red-50 dark:border-red-900/40 dark:bg-red-950/20 dark:hover:bg-red-950/30 transition-colors"
                 >
-                  <div className="min-w-0 flex-1">
-                    <p className="font-semibold text-sm truncate text-foreground">{req.patientName}</p>
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <Badge className="font-mono font-bold bg-primary/10 text-primary border border-primary/20">
+                        Token #{req.tokenNumber || "—"}
+                      </Badge>
+                      <p className="font-semibold text-sm truncate text-foreground">{req.patientName}</p>
+                    </div>
+                    <div className="flex items-center gap-3 flex-wrap text-xs text-muted-foreground">
+                      <span className="font-mono flex items-center gap-1">
+                        <Phone className="w-3 h-3 text-muted-foreground/70" /> {req.patientPhone || "No phone"}
+                      </span>
+                      <span className="font-mono flex items-center gap-1">
+                        <Barcode className="w-3 h-3 text-muted-foreground/70" /> {req.barcode || "N/A"}
+                      </span>
+                    </div>
                     <p className="text-xs text-muted-foreground dark:text-gray-300 truncate mt-0.5">🧪 {req.tests.join(", ")}</p>
                   </div>
                   <Link href={`/labtech/results/${req.id}`}>

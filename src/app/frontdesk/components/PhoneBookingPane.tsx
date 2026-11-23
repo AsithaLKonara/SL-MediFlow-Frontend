@@ -15,6 +15,7 @@ import { Badge } from "@/components/ui/badge";
 import { CancelAppointmentModal } from "@/components/frontdesk/CancelAppointmentModal";
 import { sortDoctorsWithOpdFirst, isOpdDoctor } from "@/lib/doctor-utils";
 import { useDoctors, useLabCatalog, useExtraServices } from "@/hooks/useMasterData";
+import { formatAgeDisplay } from "@/lib/patientAgeUtils";
 
 interface Doctor {
   id: string;
@@ -614,7 +615,7 @@ export function PhoneBookingPane() {
               <div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
               <span className="text-xs text-muted-foreground font-medium">Selected Patient:</span>
               <span className="font-semibold text-foreground">{patientName}</span>
-              <span className="text-xs text-muted-foreground">({patientAge ? `${patientAge} yrs` : "No age"}, {patientPhone})</span>
+              <span className="text-xs text-muted-foreground">({patientAge ? formatAgeDisplay(patientAge) : "No age"}, {patientPhone})</span>
             </div>
             <button
               type="button"

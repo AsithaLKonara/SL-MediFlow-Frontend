@@ -4,6 +4,7 @@ import { useState, useRef, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Users, Ticket, Phone, Search, PlusCircle, FileText, CheckCircle, Loader2, FlaskConical, RefreshCw, UserRound, Stethoscope, FilePlus2, Calendar as CalendarIcon, Trash2, Plus, ShoppingBag, Clock, User } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogClose } from "@/components/ui/dialog";
@@ -27,6 +28,7 @@ import { useBarcodeScanner } from "@/hooks/useBarcodeScanner";
 import { sortDoctorsWithOpdFirst, isOpdDoctor } from "@/lib/doctor-utils";
 import { calculateDispenseQuantity, calculateStockUnits, formatDispenseLabel } from "@/lib/prescriptionUtils";
 import { useDoctors, useLabCatalog, useExtraServices } from "@/hooks/useMasterData";
+import { parseClientAge, formatAgeDisplay, formatAgePill } from "@/lib/patientAgeUtils";
 
 interface Doctor {
   id: string;
@@ -122,6 +124,26 @@ export function TokenPane() {
   const [searchQuery, setSearchQuery] = useState("");
   const [patientName, setPatientName] = useState("");
   const [patientPhone, setPatientPhone] = useState("");
+  const [noPhone, setNoPhone] = useState(false);
+  const [savedPhone, setSavedPhone] = useState("");
+
+  const generateSystematicPatientCode = useCallback(() => {
+    const timestamp = Date.now().toString().slice(-6);
+    const randomPart = Math.random().toString(36).substring(2, 5).toUpperCase();
+    return `WALKIN-${timestamp}-${randomPart}`;
+  }, []);
+
+  const handleNoPhoneToggle = useCallback((checked: boolean) => {
+    setNoPhone(checked);
+    if (checked) {
+      setSavedPhone(patientPhone);
+      const generatedCode = generateSystematicPatientCode();
+      setPatientPhone(generatedCode);
+    } else {
+      const restored = savedPhone.startsWith("WALKIN-") ? "" : savedPhone;
+      setPatientPhone(restored);
+    }
+  }, [patientPhone, savedPhone, generateSystematicPatientCode]);
   const [patientAge, setPatientAge] = useState("");
   const [patientLookupResult, setPatientLookupResult] = useState<{ found: boolean; message: string } | null>(null);
 
@@ -320,6 +342,8 @@ export function TokenPane() {
     setIsNewPatientForPhone(false);
     setPatientName("");
     setPatientPhone("");
+    setNoPhone(false);
+    setSavedPhone("");
     setPatientAge("");
     setSelectedDocId(null);
     setSelectedTestIds(new Set());
@@ -478,8 +502,9 @@ export function TokenPane() {
     setIsNewPatientForPhone(false);
     setSearchQuery(patient.phone);
     setPatientPhone(patient.phone);
+    setNoPhone(false);
     setPatientName(patient.fullName);
-    setPatientAge(patient.ageFallback ? patient.ageFallback.toString() : "");
+    setPatientAge(patient.patientAge ? String(patient.patientAge) : (patient.ageFallback ? patient.ageFallback.toString() : ""));
     setIsPatientSearchOpen(false);
     setPatientLookupResult({ found: true, message: `Selected: ${patient.fullName}` });
   };
@@ -488,6 +513,7 @@ export function TokenPane() {
     setSelectedPatientId(null);
     setIsNewPatientForPhone(true);
     setPatientPhone(phoneNum);
+    setNoPhone(false);
     setPatientName("");
     setPatientAge("");
     setIsPatientSearchOpen(false);
@@ -495,7 +521,7 @@ export function TokenPane() {
   };
 
   const handleGenerateToken = async () => {
-    if (!patientPhone || !patientPhone.trim()) {
+    if (!noPhone && (!patientPhone || !patientPhone.trim())) {
       toast.error("Patient Phone Number is required.");
       return;
     }
@@ -503,9 +529,9 @@ export function TokenPane() {
       toast.error("Patient Full Name is required.");
       return;
     }
-    const parsedAge = patientAge ? parseInt(patientAge, 10) : NaN;
-    if (isNaN(parsedAge) || parsedAge <= 0 || parsedAge > 130) {
-      toast.error("Valid Patient Age is required (1-130).");
+    const ageResult = parseClientAge(patientAge);
+    if (!ageResult.valid) {
+      toast.error(ageResult.message || "Valid Patient Age is required (1-130).");
       return;
     }
 
@@ -559,12 +585,18 @@ export function TokenPane() {
       return { id: svcId, name: svc?.title || "Extra Service", price };
     });
 
+    const effectivePatientPhone = noPhone
+      ? (patientPhone && patientPhone.trim() ? patientPhone : generateSystematicPatientCode())
+      : patientPhone;
+
     sendTokenToPOS({
       patientId: selectedPatientId || undefined,
       isNewPatient: isNewPatientForPhone,
       patientName: patientName || "Walk-in Patient",
-      patientPhone,
-      ageFallback: patientAge ? parseInt(patientAge, 10) : undefined,
+      patientPhone: effectivePatientPhone,
+      age: `${ageResult.value}${ageResult.unit}`,
+      patientAge: `${ageResult.value}${ageResult.unit}`,
+      ageFallback: ageResult.unit === 'M' ? Math.floor(ageResult.value / 12) : ageResult.value,
       doctorId: selectedDocId,
       doctorName: selectedDoc?.fullName,
       roomNumber: selectedDoc?.roomNumber || undefined,
@@ -943,7 +975,7 @@ export function TokenPane() {
                                 {p.fullName}
                                 {p.gender && <span className="text-[10px] uppercase font-normal px-1.5 py-0.5 rounded bg-muted text-muted-foreground">{p.gender}</span>}
                               </div>
-                              <div className="text-xs text-muted-foreground">{p.phone} • {p.ageFallback ? `${p.ageFallback} yrs` : "No age"} {p.patientId ? `• MRN: ${p.patientId}` : ''}</div>
+                              <div className="text-xs text-muted-foreground">{p.phone} • {formatAgeDisplay(p.patientAge || p.ageFallback)} {p.patientId ? `• MRN: ${p.patientId}` : ''}</div>
                             </div>
                             <span className="text-xs text-primary font-medium">Select</span>
                           </li>
@@ -986,7 +1018,7 @@ export function TokenPane() {
                   <div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
                   <span className="text-xs text-muted-foreground font-medium">Selected Patient:</span>
                   <span className="font-semibold text-foreground">{patientName}</span>
-                  <span className="text-xs text-muted-foreground">({patientAge ? `${patientAge} yrs` : "No age"}, {patientPhone})</span>
+                  <span className="text-xs text-muted-foreground">({patientAge ? formatAgeDisplay(patientAge) : "No age"}, {patientPhone})</span>
                 </div>
                 <button
                   type="button"
@@ -1047,31 +1079,71 @@ export function TokenPane() {
                   />
                 </div>
                 <div className="space-y-1">
-                  <label className="text-xs font-medium text-foreground flex items-center gap-1">
+                  <label htmlFor="input-walkin-age" className="text-xs font-medium text-foreground flex items-center gap-1">
                     Age <span className="text-red-500">*</span>
                   </label>
                   <Input 
+                    id="input-walkin-age"
                     data-testid="input-walkin-age"
-                    type="number" 
+                    type="text" 
                     value={patientAge} 
                     onChange={(e) => setPatientAge(e.target.value)} 
-                    placeholder="e.g. 45" 
-                    min="1"
-                    max="130"
-                    className={cn("bg-card border-border", (!patientAge || parseInt(patientAge, 10) <= 0) && "border-amber-500/50")} 
+                    placeholder="e.g. 25, 25Y, or 11M" 
+                    aria-describedby="walkin-age-helper"
+                    aria-required="true"
+                    className={cn("bg-card border-border", (!patientAge || !parseClientAge(patientAge).valid) && "border-amber-500/50")} 
                   />
+                  {patientAge.trim() && (
+                    <div 
+                      id="walkin-age-helper"
+                      data-testid="walkin-age-helper" 
+                      className={cn("text-[11px] font-medium pt-0.5", parseClientAge(patientAge).valid ? "text-primary" : "text-amber-500")}
+                    >
+                      {parseClientAge(patientAge).message}
+                    </div>
+                  )}
                 </div>
-                <div className="space-y-1">
-                  <label className="text-xs font-medium text-foreground flex items-center gap-1">
-                    Phone (For SMS) <span className="text-red-500">*</span>
-                  </label>
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <label className="text-xs font-medium text-foreground flex items-center gap-1">
+                      Phone (For SMS) {!noPhone && <span className="text-red-500">*</span>}
+                    </label>
+                    {noPhone && (
+                      <span 
+                        data-testid="badge-system-generated-id" 
+                        className="text-[10px] font-mono font-medium px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20"
+                      >
+                        System Generated ID
+                      </span>
+                    )}
+                  </div>
                   <Input 
                     data-testid="input-walkin-phone"
                     value={patientPhone} 
                     onChange={(e) => setPatientPhone(e.target.value)} 
-                    placeholder="e.g. 077..." 
-                    className={cn("bg-card border-border", !patientPhone.trim() && "border-amber-500/50")} 
+                    placeholder={noPhone ? "System generated code" : "e.g. 077..."} 
+                    disabled={noPhone}
+                    readOnly={noPhone}
+                    className={cn(
+                      "bg-card border-border", 
+                      !noPhone && !patientPhone.trim() && "border-amber-500/50",
+                      noPhone && "bg-muted/50 font-mono text-muted-foreground cursor-not-allowed select-all"
+                    )} 
                   />
+                  <div className="flex items-center gap-2 pt-0.5">
+                    <Checkbox 
+                      id="no-phone-fallback-checkbox"
+                      data-testid="checkbox-no-phone"
+                      checked={noPhone} 
+                      onCheckedChange={(checked) => handleNoPhoneToggle(!!checked)} 
+                    />
+                    <label 
+                      htmlFor="no-phone-fallback-checkbox" 
+                      className="text-xs text-muted-foreground select-none cursor-pointer hover:text-foreground transition-colors"
+                    >
+                      Don't have phone number
+                    </label>
+                  </div>
                 </div>
               </div>
             </div>

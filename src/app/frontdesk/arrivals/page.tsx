@@ -58,8 +58,10 @@ export default function EnhancedDoctorArrivalsPage() {
 
   // We are currently using mock data or the real API if available
   useEffect(() => {
-    fetchDoctors();
-  }, [selectedDate]);
+    if (token) {
+      fetchDoctors();
+    }
+  }, [selectedDate, token]);
 
   const fetchDoctors = async (silent = false) => {
     try {

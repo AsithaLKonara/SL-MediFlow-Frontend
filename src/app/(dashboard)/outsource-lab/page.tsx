@@ -210,7 +210,7 @@ function OutsourceLabContent() {
   };
 
   return (
-    <div className="p-6 max-w-7xl mx-auto space-y-6" data-testid="outsource-lab-page">
+    <div className="h-full overflow-y-auto scrollbar-thin p-6 max-w-7xl mx-auto space-y-6" data-testid="outsource-lab-page">
       {/* HEADER SECTION */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-2 border-b">
         <div>

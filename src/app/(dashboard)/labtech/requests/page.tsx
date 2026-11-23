@@ -4,7 +4,7 @@ import { useEffect, useState, useMemo } from "react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { AlertTriangle, Microscope, Clock, Search, ArrowRight, ScanBarcode } from "lucide-react";
+import { AlertTriangle, Microscope, Clock, Search, ArrowRight, ScanBarcode, Ticket, Barcode, Phone } from "lucide-react";
 import Link from "next/link";
 import { useAuth } from "@/components/providers/AuthProvider";
 import { Input } from "@/components/ui/input";
@@ -25,6 +25,9 @@ interface TestItem {
 
 interface LabRequest {
   id: string;
+  tokenNumber: string | null;
+  barcode: string | null;
+  patientPhone: string | null;
   patientId: string;
   patientName: string;
   patientAge: number;
@@ -262,6 +265,9 @@ export default function LabTechRequestsPage() {
 
             return {
               id: req.id,
+              tokenNumber: req.Visit?.tokenNumber ? String(req.Visit.tokenNumber) : (req.tokenNumber ? String(req.tokenNumber) : null),
+              barcode: req.Visit?.bookingReference || req.barcode || null,
+              patientPhone: req.Patient?.phone || req.patientPhone || null,
               patientId: req.patientId,
               patientName: req.Patient?.fullName || `Patient ${req.patientId.slice(0, 4)}`,
               patientAge: req.Patient?.ageFallback || (req.Patient?.dateOfBirth ? (new Date().getFullYear() - new Date(req.Patient.dateOfBirth).getFullYear()) : 0),
@@ -315,6 +321,16 @@ export default function LabTechRequestsPage() {
         <div className="flex items-start justify-between gap-3 flex-wrap">
           <div>
             <div className="flex items-center gap-2 flex-wrap">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold font-mono bg-blue-600/15 text-blue-600 dark:bg-blue-500/20 dark:text-blue-400 border border-blue-500/30 shadow-xs">
+                <Ticket className="w-3.5 h-3.5" />
+                TOKEN #{req.tokenNumber || "N/A"}
+              </span>
+              {req.barcode && (
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-mono bg-muted text-muted-foreground border border-border/50">
+                  <Barcode className="w-3 h-3" />
+                  {req.barcode}
+                </span>
+              )}
               <span className="font-mono font-bold uppercase tracking-wider text-xs text-muted-foreground">{req.id.split('-')[0]}</span>
               {req.priority === "URGENT" && (
                 <Badge variant="secondary" className="bg-red-500/10 text-red-600 dark:text-red-400 gap-1 animate-pulse text-xs">
@@ -323,7 +339,14 @@ export default function LabTechRequestsPage() {
               )}
               <Badge variant="secondary" className={`${sc.className} text-xs`}>{sc.label}</Badge>
             </div>
-            <p className="font-semibold text-foreground mt-1">{req.patientName} <span className="text-muted-foreground font-normal text-sm">· Age {req.patientAge}</span></p>
+            <p className="font-semibold text-foreground mt-1">
+              {req.patientName} <span className="text-muted-foreground font-normal text-sm">· Age {req.patientAge}</span>
+              {req.patientPhone && (
+                <span className="text-muted-foreground font-normal text-xs ml-2 font-mono inline-flex items-center gap-1">
+                  <Phone className="w-3 h-3" /> {req.patientPhone}
+                </span>
+              )}
+            </p>
             <p className="text-sm text-muted-foreground mt-1">Requested by <span className="font-medium text-foreground">{req.doctor}</span></p>
             <p className="text-xs text-muted-foreground mt-0.5 italic">"{req.clinicalIndication}"</p>
           </div>

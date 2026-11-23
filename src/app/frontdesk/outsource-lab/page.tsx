@@ -215,7 +215,7 @@ function FrontdeskOutsourceLabInner() {
   };
 
   return (
-    <div className="p-4 md:p-6 max-w-7xl mx-auto space-y-6" data-testid="frontdesk-outsource-lab-page">
+    <div className="h-full overflow-y-auto scrollbar-thin p-4 md:p-6 max-w-7xl mx-auto space-y-6" data-testid="frontdesk-outsource-lab-page">
       {/* HEADER SECTION WITH BACK BUTTON */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-4 border-b border-border">
         <div className="flex items-center gap-3">

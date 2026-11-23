@@ -454,9 +454,12 @@ export default function OutsideLabView({
 
       {/* OUTSIDE TESTS TABLE */}
       <Card className="border border-border/60 overflow-hidden shadow-xs">
-        <div className="overflow-x-auto">
+        <div
+          data-testid="outsource-lab-table-container"
+          className="overflow-x-auto overflow-y-auto max-h-[calc(100vh-320px)] min-h-[300px] scrollbar-thin"
+        >
           <table className="w-full text-left text-xs border-collapse">
-            <thead>
+            <thead className="sticky top-0 z-10 bg-card/95 backdrop-blur-xs">
               <tr className="bg-muted/40 border-b border-border/80 text-muted-foreground uppercase tracking-wider text-[11px] font-bold">
                 <th className="p-3.5 pl-4">Token / Visit</th>
                 <th className="p-3.5">Patient Details</th>

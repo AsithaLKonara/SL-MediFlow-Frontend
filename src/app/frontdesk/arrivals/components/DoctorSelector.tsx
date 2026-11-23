@@ -24,7 +24,7 @@ export function DoctorSelector({
           Selected Doctor
         </label>
         <Select value={selectedId || ""} onValueChange={(val) => val && onSelect(val)}>
-          <SelectTrigger className="w-[280px] h-10 border-border bg-background shadow-sm text-base font-semibold">
+          <SelectTrigger data-testid="select-doctor-trigger" className="w-[280px] h-10 border-border bg-background shadow-sm text-base font-semibold">
             <SelectValue placeholder="Select a doctor">
               {selectedId ? sortedDoctors.find(d => d.id === selectedId)?.fullName : "Select a doctor"}
             </SelectValue>

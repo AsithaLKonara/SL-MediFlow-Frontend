@@ -1,6 +1,7 @@
 import React from "react";
 import Barcode from "react-barcode";
 import { get10DigitBarcode } from "@/lib/barcode";
+import { formatAgeDisplay, formatAgePill } from "@/lib/patientAgeUtils";
 
 export interface MergedTokenItem {
   id?: string;
@@ -20,13 +21,18 @@ export interface MergedBillItem {
   id?: string;
   name?: string;
   description?: string;
-  qty?: number;
-  quantity?: number;
+  qty?: number | string;
+  quantity?: number | string;
   price?: number;
   unitPrice?: number;
   total?: number;
   department?: string;
   isMedicine?: boolean;
+  /** Syrup/liquid pricing fields */
+  isSyrup?: boolean;
+  syrupVolumeMl?: number;
+  syrupPricePerMl?: number;
+  syrupLineTotal?: number;
 }
 
 export interface MergedReceiptData {
@@ -215,7 +221,7 @@ export const MergedReceiptTemplate = React.forwardRef<HTMLDivElement, MergedRece
                           <span className="font-bold">Patient:</span>
                           <span className="text-right max-w-[170px] truncate">
                             {token.patientName}
-                            {token.patientAge ? ` (${token.patientAge}y)` : ""}
+                            {token.patientAge ? formatAgePill(token.patientAge) : ""}
                           </span>
                         </div>
                       )}
@@ -223,7 +229,7 @@ export const MergedReceiptTemplate = React.forwardRef<HTMLDivElement, MergedRece
                       {token.patientAge && (
                         <div className="flex justify-between items-start">
                           <span className="font-bold">Age:</span>
-                          <span className="text-right font-semibold">{token.patientAge} yrs</span>
+                          <span className="text-right font-semibold">{formatAgeDisplay(token.patientAge)}</span>
                         </div>
                       )}
 
@@ -281,9 +287,11 @@ export const MergedReceiptTemplate = React.forwardRef<HTMLDivElement, MergedRece
                 const totalMedicines = medItems.reduce(
                   (acc, item) =>
                     acc +
-                    (item.total ||
-                      (item.qty || item.quantity || 1) * (item.price || item.unitPrice || 0) ||
-                      0),
+                    (item.isSyrup && item.syrupLineTotal != null
+                      ? item.syrupLineTotal
+                      : item.total ||
+                        (Number(item.qty) || Number(item.quantity) || 1) * (item.price || item.unitPrice || 0) ||
+                        0),
                   0
                 );
 
@@ -300,7 +308,9 @@ export const MergedReceiptTemplate = React.forwardRef<HTMLDivElement, MergedRece
                         <tbody>
                           {receiptData.items.map((item, idx) => {
                             const desc = item.name || item.description || "Service/Item";
-                            const qty = item.qty ?? item.quantity ?? 1;
+                            const qty = item.isSyrup && item.syrupVolumeMl
+                              ? `${item.syrupVolumeMl} ml`
+                              : (item.qty ?? item.quantity ?? 1);
 
                             return (
                               <tr

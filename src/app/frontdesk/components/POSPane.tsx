@@ -23,7 +23,7 @@ import { useAuth } from "@/components/providers/AuthProvider";
 import { POSHistoryModal } from "./POSHistoryModal";
 import { CashoutModal } from "./CashoutModal";
 import POSAddServicesModal from "./POSAddServicesModal";
-import { calculateDispenseQuantity, calculateStockUnits } from "@/lib/prescriptionUtils";
+import { calculateDispenseQuantity, calculateStockUnits, isSyrupMedication, getSyrupPerMlPrice, calculateSyrupLineItem } from "@/lib/prescriptionUtils";
 import { useCallback } from "react";
 import { openCashDrawer } from "@/lib/cashDrawer";
 import { triggerPrinterAutoCut } from "@/lib/printerAutoCut";
@@ -245,8 +245,8 @@ export function POSPane() {
       (tokenPayload: any) => {
         if (tokenPayload.patientName) setPosPatientName(tokenPayload.patientName);
         if (tokenPayload.patientPhone) setPosPatientPhone(tokenPayload.patientPhone);
-        if (tokenPayload.ageFallback || tokenPayload.patientAge) {
-          setPosPatientAge(String(tokenPayload.ageFallback || tokenPayload.patientAge));
+        if (tokenPayload.age || tokenPayload.patientAge || tokenPayload.ageFallback) {
+          setPosPatientAge(String(tokenPayload.age || tokenPayload.patientAge || tokenPayload.ageFallback));
         }
 
         if (tokenPayload.isAppointmentCheckout) {
@@ -273,7 +273,11 @@ export function POSPane() {
   
   const { initiateCardPayment, isProcessing: isCardProcessing } = usePaymentTerminal();
 
-  const cartSubtotal = cart.reduce((sum, item) => sum + (item.price * item.qty), 0);
+  // For syrups: use syrupLineTotal (dispensedMl × pricePerMl); for solids: price × qty
+  const cartSubtotal = cart.reduce((sum, item) => {
+    if (item.isSyrup && item.syrupLineTotal != null) return sum + item.syrupLineTotal;
+    return sum + (item.price * item.qty);
+  }, 0);
   const tokenTotal = pendingTokenPayload ? pendingTokenPayload.expectedTotal : 0;
   
   const isAppointmentConsultUpfront = pendingAppointmentPayload?.isUpfront ?? (
@@ -660,14 +664,26 @@ export function POSPane() {
               const doseQty = item.dispenseQty || calculateDispenseQuantity(item);
               const stockQty = calculateStockUnits(doseQty, item.medicine?.packSize ?? 1, item.medicine?.unit);
               const finalQty = item.dispenseQty != null && Number(item.dispenseQty) >= 1 ? Number(item.dispenseQty) : stockQty;
+              const bottlePrice = item.medicine.stockBatches?.[0]?.unitPrice ?? item.medicine.retailPrice ?? 0;
+              const packSize = item.medicine.packSize ?? 1;
+              const syrup = isSyrupMedication({ form: item.medicine.form, doseUnit: item.doseUnit, unit: item.medicine.unit, packSize });
+              // For syrups: finalQty is in ml (dose units), not bottles
+              const volumeMl = syrup ? doseQty : 0;
+              const syrupLine = syrup && packSize > 1
+                ? calculateSyrupLineItem(volumeMl, bottlePrice, packSize)
+                : null;
               return {
                 id: item.medicine.id,
                 name: item.medicine.name,
-                qty: finalQty,
-                price: item.medicine.stockBatches?.[0]?.unitPrice ?? item.medicine.retailPrice ?? 0,
+                qty: syrup ? volumeMl : finalQty,
+                price: syrup && syrupLine ? syrupLine.pricePerMl : bottlePrice,
                 unit: item.medicine.unit,
-                packSize: item.medicine.packSize,
-              };
+                packSize,
+                isSyrup: syrup,
+                syrupVolumeMl: syrup ? volumeMl : undefined,
+                syrupPricePerMl: syrup && syrupLine ? syrupLine.pricePerMl : undefined,
+                syrupLineTotal: syrup && syrupLine ? syrupLine.lineTotal : undefined,
+              } satisfies CartItem;
             });
           
           if (cartItems.length > 0) {
@@ -751,14 +767,25 @@ export function POSPane() {
                   const doseQty = item.dispenseQty || calculateDispenseQuantity(item);
                   const stockQty = calculateStockUnits(doseQty, item.medicine?.packSize ?? 1, item.medicine?.unit);
                   const finalQty = item.dispenseQty != null && Number(item.dispenseQty) >= 1 ? Number(item.dispenseQty) : stockQty;
+                  const bottlePrice = item.medicine.stockBatches?.[0]?.unitPrice ?? item.medicine.retailPrice ?? 0;
+                  const packSize = item.medicine.packSize ?? 1;
+                  const syrup = isSyrupMedication({ form: item.medicine.form, doseUnit: item.doseUnit, unit: item.medicine.unit, packSize });
+                  const volumeMl = syrup ? doseQty : 0;
+                  const syrupLine = syrup && packSize > 1
+                    ? calculateSyrupLineItem(volumeMl, bottlePrice, packSize)
+                    : null;
                   return {
                     id: item.medicine.id,
                     name: item.medicine.name,
-                    qty: finalQty,
-                    price: item.medicine.stockBatches?.[0]?.unitPrice ?? item.medicine.retailPrice ?? 0,
+                    qty: syrup ? volumeMl : finalQty,
+                    price: syrup && syrupLine ? syrupLine.pricePerMl : bottlePrice,
                     unit: item.medicine.unit,
-                    packSize: item.medicine.packSize,
-                  };
+                    packSize,
+                    isSyrup: syrup,
+                    syrupVolumeMl: syrup ? volumeMl : undefined,
+                    syrupPricePerMl: syrup && syrupLine ? syrupLine.pricePerMl : undefined,
+                    syrupLineTotal: syrup && syrupLine ? syrupLine.lineTotal : undefined,
+                  } satisfies CartItem;
                 });
               allCartItems.push(...items);
 
@@ -1129,13 +1156,21 @@ export function POSPane() {
                       />
                       {item.unit && (
                         <span className="text-[10px] text-muted-foreground font-medium shrink-0">
-                          {item.unit.toLowerCase().endsWith('s') ? item.unit : `${item.unit}s`}
+                          {item.isSyrup ? 'ml' : (item.unit.toLowerCase().endsWith('s') ? item.unit : `${item.unit}s`)}
                         </span>
                       )}
                     </div>
                   </TableCell>
-                  <TableCell className="text-right">LKR {item.price.toFixed(2)}</TableCell>
-                  <TableCell className="text-right font-medium">LKR {(item.price * item.qty).toFixed(2)}</TableCell>
+                  <TableCell className="text-right">
+                    {item.isSyrup && item.syrupPricePerMl != null
+                      ? `LKR ${item.syrupPricePerMl.toFixed(2)}/ml`
+                      : `LKR ${item.price.toFixed(2)}`}
+                  </TableCell>
+                  <TableCell className="text-right font-medium">
+                    {item.isSyrup && item.syrupLineTotal != null
+                      ? `LKR ${item.syrupLineTotal.toFixed(2)}`
+                      : `LKR ${(item.price * item.qty).toFixed(2)}`}
+                  </TableCell>
                   <TableCell>
                     <Button
                       id={`btn-remove-cart-${item.id}`}
@@ -1668,10 +1703,12 @@ export function POSPane() {
 
                   try {
                     let combinedItems = cart.map(item => ({
-                      name: item.name,
-                      qty: item.qty,
-                      price: item.price,
-                      total: item.qty * item.price,
+                      name: item.isSyrup && item.syrupVolumeMl
+                        ? `${item.name} - ${item.syrupVolumeMl} ml`
+                        : item.name,
+                      qty: item.isSyrup && item.syrupVolumeMl ? item.syrupVolumeMl : item.qty,
+                      price: item.isSyrup && item.syrupPricePerMl != null ? item.syrupPricePerMl : item.price,
+                      total: item.isSyrup && item.syrupLineTotal != null ? item.syrupLineTotal : item.qty * item.price,
                       department: "PHARMACY",
                       isMedicine: true
                     }));
@@ -1696,6 +1733,7 @@ export function POSPane() {
                           ...pendingTokenPayload, 
                           patientName: posPatientName.trim() || pendingTokenPayload.patientName,
                           patientPhone: posPatientPhone.trim() || pendingTokenPayload.patientPhone,
+                          age: posPatientAge || pendingTokenPayload.age,
                           ageFallback: parseInt(posPatientAge, 10) || pendingTokenPayload.ageFallback,
                           paymentMethod: activePaymentMethod,
                           discount: discountPayload
@@ -1706,7 +1744,7 @@ export function POSPane() {
                         tokenResultTokens = (tokenRes.data.tokens || []).map((t: any) => ({
                           ...t,
                           roomNumber: t.roomNumber || pendingTokenPayload?.roomNumber || null,
-                          patientAge: t.patientAge || pendingTokenPayload?.ageFallback || null
+                          patientAge: t.patientAge || posPatientAge || pendingTokenPayload?.age || pendingTokenPayload?.patientAge || pendingTokenPayload?.ageFallback || null
                         }));
                         if (tokenRes.data.invoice) {
                            createdInvoiceId = tokenRes.data.invoice.id;
@@ -2004,7 +2042,7 @@ export function POSPane() {
                       date: new Date(),
                       patientName: posPatientName.trim() || pendingAppointmentPayload?.patientName || pendingTokenPayload?.patientName || "Walk-in Patient",
                       patientPhone: posPatientPhone.trim() || pendingAppointmentPayload?.patientPhone || pendingTokenPayload?.patientPhone,
-                      patientAge: (posPatientAge ? parseInt(posPatientAge, 10) : undefined) || pendingAppointmentPayload?.patientAge || pendingTokenPayload?.ageFallback,
+                      patientAge: posPatientAge || pendingAppointmentPayload?.patientAge || pendingTokenPayload?.age || pendingTokenPayload?.patientAge || pendingTokenPayload?.ageFallback,
                       doctorName: pendingAppointmentPayload?.doctorName || pendingTokenPayload?.doctorName,
                       items: combinedItems,
                       subtotal: subtotal,
