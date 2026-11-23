@@ -104,6 +104,12 @@ export default function LabTechOverview() {
             (lr.items || []).forEach((item: any) => {
               const lt = item.LabTest;
               if (lt?.isOutsideTest) {
+                const rawCommType = (lt.commissionType || "").toUpperCase();
+                const isPercent = rawCommType === "PERCENT" || rawCommType === "PERCENTAGE";
+                const cost = lt.outsourceCost || item.price || lt.price || 3000;
+                const rate = lt.hospitalCommission !== null && lt.hospitalCommission !== undefined ? lt.hospitalCommission : (isPercent ? 20 : 500);
+                const comm = isPercent ? Math.round(((cost * rate) / 100) * 100) / 100 : rate;
+
                 extractedOutside.push({
                   id: item.id || `${lr.id}-${lt.id}`,
                   requestId: lr.id,
@@ -118,9 +124,11 @@ export default function LabTechOverview() {
                   testName: lt.name,
                   category: lt.category,
                   outsourcedCenter: lt.outsourcedCenter || "Asiri Laboratories",
-                  basePrice: item.price || lt.price || 3000,
-                  hospitalCommission: lt.hospitalCommission || 500,
-                  totalPrice: (item.price || lt.price || 3000) + (lt.hospitalCommission || 500),
+                  basePrice: cost,
+                  commissionType: isPercent ? "PERCENTAGE" : "FLAT",
+                  commissionRate: rate,
+                  hospitalCommission: comm,
+                  totalPrice: (item.price || lt.price || cost) + comm,
                   status: lr.status === "COMPLETED" ? "COMPLETED" : "SAMPLE_COLLECTED",
                   requestedAt: lr.requestedAt,
                   reportUrl: lr.reportUrl

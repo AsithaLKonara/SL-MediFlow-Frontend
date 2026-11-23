@@ -46,6 +46,8 @@ export interface OutsideLabItem {
   category?: string;
   outsourcedCenter: string; // "Asiri Laboratories", "Ruhunu Hospital Diagnostics", etc.
   basePrice: number;
+  commissionType?: "FLAT" | "PERCENT" | "PERCENTAGE" | string;
+  commissionRate?: number;
   hospitalCommission: number;
   totalPrice: number;
   profit?: number;
@@ -541,7 +543,16 @@ export default function OutsideLabView({
                           Partner Cost: <span className="font-semibold text-foreground">LKR {item.basePrice.toLocaleString()}</span>
                         </div>
                         <div className="text-[11px] text-emerald-600 font-bold" data-testid={`commission-val-${item.id}`}>
-                          Profit/Margin: +LKR {item.hospitalCommission.toLocaleString()}
+                          Profit/Margin: +LKR {item.hospitalCommission.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                          {item.commissionType && (item.commissionType.toUpperCase() === "PERCENT" || item.commissionType.toUpperCase() === "PERCENTAGE") ? (
+                            <span className="text-[10px] text-muted-foreground ml-1 font-normal">
+                              ({item.commissionRate !== undefined ? item.commissionRate : ((item.hospitalCommission / (item.basePrice || 1)) * 100).toFixed(0)}%)
+                            </span>
+                          ) : (
+                            <span className="text-[10px] text-muted-foreground ml-1 font-normal">
+                              (Flat)
+                            </span>
+                          )}
                         </div>
                         <div className="text-xs font-black text-blue-600 pt-0.5 border-t border-dashed">
                           Customer Fee: LKR {item.totalPrice.toLocaleString()}

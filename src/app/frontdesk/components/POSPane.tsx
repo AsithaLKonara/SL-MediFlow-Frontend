@@ -284,7 +284,7 @@ export function POSPane() {
     pendingAppointmentPayload?.allAppointments?.find((a: any) => a.department === "CONSULTATION")?.User?.feeType === "UPFRONT"
   );
 
-  // Deduplicate invoice line items across references and certificates
+  // Deduplicate invoice line items across references, certificates, and extra services
   const deduplicatedInvoiceItems = useMemo(() => {
     if (!pendingAppointmentPayload?.invoice?.lineItems) return [];
     let seenConsultation = false;
@@ -300,10 +300,13 @@ export function POSPane() {
         if (seenConsultation) return false;
         seenConsultation = true;
       }
-      if (li.department === "EXTRA_SERVICE" && li.description?.toLowerCase().includes("certificate")) {
-        const certKey = `CERT_${li.description.toLowerCase().replace(/[^a-z0-9]/g, '')}`;
-        if (seenServiceKeys.has(certKey)) return false;
-        seenServiceKeys.add(certKey);
+      if (li.department === "EXTRA_SERVICE" || li.department === "SERVICE" || li.department === "OTHER") {
+        const cleanDesc = (li.description || '').toLowerCase().replace(/^extra service:\s*/i, '').trim();
+        if (cleanDesc) {
+          const serviceKey = `EXS_${cleanDesc.replace(/[^a-z0-9]/g, '')}`;
+          if (seenServiceKeys.has(serviceKey)) return false;
+          seenServiceKeys.add(serviceKey);
+        }
       }
       return true;
     });
@@ -847,9 +850,6 @@ export function POSPane() {
 
   const handlePaymentMethodSelect = (method: "CASH" | "CARD" | "BANK" | "QR") => {
     setPaymentMethod(method);
-    if ((method === "CASH" || method === "BANK") && (!receivedAmountInput || parseFloat(receivedAmountInput) <= 0)) {
-      setReceivedAmountInput(total > 0 ? total.toString() : "");
-    }
     if (method === "QR") {
       updateState({
         ...state,
@@ -909,7 +909,7 @@ export function POSPane() {
       toast.error("Cart is empty.");
       return;
     }
-    setReceivedAmountInput(total > 0 ? total.toString() : "");
+    setReceivedAmountInput("");
     setIsCheckoutOpen(true);
   };
 
@@ -1629,28 +1629,41 @@ export function POSPane() {
               {(paymentMethod === "CASH" || paymentMethod === "BANK") && (
                 <div className="space-y-2 animate-in slide-in-from-top-2">
                   <div className="flex justify-between items-end">
-                    <label className="text-sm font-medium">Received Amount (LKR)</label>
-                    {receivedAmountInput && (parseFloat(receivedAmountInput) - total >= 0) ? (
+                    <label className="text-sm font-medium">
+                      Received Amount (LKR) <span className="text-destructive">*</span>
+                    </label>
+                    {receivedAmountInput.trim() !== "" && !isNaN(parseFloat(receivedAmountInput)) && (parseFloat(receivedAmountInput) - total >= 0) ? (
                       <div className="text-sm font-bold text-green-600 dark:text-green-500">
                         Balance: LKR {(parseFloat(receivedAmountInput) - total).toFixed(2)}
                       </div>
-                    ) : receivedAmountInput && (parseFloat(receivedAmountInput) - total < 0) ? (
+                    ) : receivedAmountInput.trim() !== "" && !isNaN(parseFloat(receivedAmountInput)) && (parseFloat(receivedAmountInput) - total < 0) ? (
                       <div className="text-sm font-bold text-red-600 dark:text-red-400 animate-pulse">
                         Short by: LKR {(total - parseFloat(receivedAmountInput)).toFixed(2)}
                       </div>
                     ) : null}
                   </div>
                   <Input 
+                    id="input-received-amount"
+                    data-testid="input-received-amount"
                     type="number" 
+                    step="any"
+                    min="0"
                     value={receivedAmountInput} 
                     onChange={(e) => setReceivedAmountInput(e.target.value)}
-                    placeholder={total.toString()} 
+                    placeholder="Enter received amount" 
+                    required
                     className={cn(
                       "text-lg h-12",
-                      receivedAmountInput && (parseFloat(receivedAmountInput) - total < 0) && "border-red-500 focus-visible:ring-red-500 bg-red-50/20 dark:bg-red-950/20 text-red-600 dark:text-red-400"
+                      receivedAmountInput.trim() !== "" && (parseFloat(receivedAmountInput) - total < 0) && "border-red-500 focus-visible:ring-red-500 bg-red-50/20 dark:bg-red-950/20 text-red-600 dark:text-red-400",
+                      !receivedAmountInput.trim() && "border-amber-400/50"
                     )}
                   />
-                  {receivedAmountInput && (parseFloat(receivedAmountInput) - total < 0) && (
+                  {!receivedAmountInput.trim() && (
+                    <p className="text-xs text-amber-600 dark:text-amber-400 font-medium">
+                      * Received amount is mandatory. Please enter the cash received from the patient.
+                    </p>
+                  )}
+                  {receivedAmountInput.trim() !== "" && !isNaN(parseFloat(receivedAmountInput)) && (parseFloat(receivedAmountInput) - total < 0) && (
                     <p className="text-xs text-red-600 dark:text-red-400 font-medium">
                       ⚠️ Insufficient amount. Total is LKR {total.toFixed(2)}, but received LKR {parseFloat(receivedAmountInput).toFixed(2)}. Payment cannot proceed until full payment is received.
                     </p>
@@ -1662,10 +1675,15 @@ export function POSPane() {
 
               <Button 
                 id="btn-complete-payment"
+                data-testid="btn-complete-payment"
                 className="w-full h-12 text-lg" 
                 disabled={
                   (total > 0 && !paymentMethod) || 
-                  (Boolean(receivedAmountInput) && parseFloat(receivedAmountInput) < total)
+                  ((paymentMethod === "CASH" || paymentMethod === "BANK") && total > 0 && (
+                    !receivedAmountInput.trim() || 
+                    isNaN(parseFloat(receivedAmountInput)) || 
+                    parseFloat(receivedAmountInput) < total
+                  ))
                 }
                 isLoading={isProcessing || isCardProcessing}
                 loadingText="Processing..."
@@ -1683,10 +1701,15 @@ export function POSPane() {
 
                   // Enforce strict check on received amount for cash / bank payments
                   if ((activePaymentMethod === "CASH" || activePaymentMethod === "BANK") && total > 0) {
-                    const parsedReceivedVal = receivedAmountInput.trim() !== "" ? parseFloat(receivedAmountInput) : total;
-                    if (isNaN(parsedReceivedVal) || parsedReceivedVal < total) {
-                      const shortage = total - (isNaN(parsedReceivedVal) ? 0 : parsedReceivedVal);
-                      toast.error(`Insufficient amount received! Total is LKR ${total.toFixed(2)}, but received LKR ${(isNaN(parsedReceivedVal) ? 0 : parsedReceivedVal).toFixed(2)}. Short by LKR ${shortage.toFixed(2)}.`);
+                    if (!receivedAmountInput.trim() || isNaN(parseFloat(receivedAmountInput))) {
+                      toast.error("Received amount is mandatory. Please enter the cash received from the patient.");
+                      setIsProcessing(false);
+                      return;
+                    }
+                    const parsedReceivedVal = parseFloat(receivedAmountInput);
+                    if (parsedReceivedVal < total) {
+                      const shortage = total - parsedReceivedVal;
+                      toast.error(`Insufficient amount received! Total is LKR ${total.toFixed(2)}, but received LKR ${parsedReceivedVal.toFixed(2)}. Short by LKR ${shortage.toFixed(2)}.`);
                       setIsProcessing(false);
                       return;
                     }
@@ -1716,6 +1739,7 @@ export function POSPane() {
                     let tokenResultTokens: any[] = [];
 
                     let createdInvoiceId: string | null = null;
+                    let receiptId: string | null = null;
 
                     const discountPayload = discountAmount > 0 ? {
                       type: discountDbMode,
@@ -1935,17 +1959,16 @@ export function POSPane() {
                        });
                     }
 
-                    // 1.7 If consultation was not in a draft invoice and not paid, check it out to record revenue
+                    const addedLabTestIds = cart.filter((i) => i.department === "LAB" && i.isNewAddition).map((i) => i.id);
+                    const addedExtraServiceIds = cart.filter((i) => i.department === "EXTRA_SERVICE" && i.isNewAddition).map((i) => i.id);
+
+                    // 1.7 If consultation was not in a draft invoice and not paid, or if services were added, checkout appointment
                     if (
                       pendingAppointmentPayload &&
                       !pendingAppointmentPayload.isAppointmentCheckout &&
-                      !pendingAppointmentPayload.consultationPaid &&
-                      !hasConsultInInv &&
+                      ((!pendingAppointmentPayload.consultationPaid && !hasConsultInInv) || (addedLabTestIds.length > 0 || addedExtraServiceIds.length > 0)) &&
                       pendingAppointmentPayload.appointmentId
                     ) {
-                      const addedLabTestIds = cart.filter((i) => i.department === "LAB" && i.isNewAddition).map((i) => i.id);
-                      const addedExtraServiceIds = cart.filter((i) => i.department === "EXTRA_SERVICE" && i.isNewAddition).map((i) => i.id);
-
                       const resAppt = await apiFetch(`${process.env.NEXT_PUBLIC_API_URL}/reception/checkout-appointment`, {
                         method: "POST",
                         headers: { "Content-Type": "application/json" },
@@ -1962,6 +1985,7 @@ export function POSPane() {
                       if (resAppt.ok) {
                         const apptRes = await resAppt.json();
                         if (apptRes.data?.invoice?.lineItems?.length > 0) {
+                          createdInvoiceId = apptRes.data.invoice.id;
                           apptRes.data.invoice.lineItems.forEach((li: any) => {
                             if (!combinedItems.some(ci => ci.name === li.description)) {
                               combinedItems.push({
@@ -1987,7 +2011,131 @@ export function POSPane() {
                       }
                     }
 
-                    // Add any added extra services / lab tests from cart to combinedItems for printing
+                    // 1.8 Standalone POS Cart Sale (Direct walk-in without appointment or token booking)
+                    if (!pendingTokenPayload && !pendingAppointmentPayload) {
+                      const hasNonMedicineItems = cart.some(i => i.department === "LAB" || i.department === "EXTRA_SERVICE");
+                      if (hasNonMedicineItems) {
+                        const directSaleRes = await apiFetch(`${process.env.NEXT_PUBLIC_API_URL}/reception/pos-direct-sale`, {
+                          method: "POST",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({
+                            patientId: activePatientId,
+                            patientName: posPatientName.trim() || undefined,
+                            patientPhone: posPatientPhone.trim() || undefined,
+                            patientAge: parseInt(posPatientAge, 10) || undefined,
+                            paymentMethod: activePaymentMethod,
+                            discount: discountPayload,
+                            items: cart.map(i => ({
+                              id: i.id,
+                              name: i.name,
+                              price: i.price,
+                              qty: i.qty,
+                              department: i.department || "PHARMACY",
+                              isMedicine: !i.department || i.department === "PHARMACY"
+                            }))
+                          })
+                        });
+
+                        if (directSaleRes.ok) {
+                          const saleData = await directSaleRes.json();
+                          if (saleData.data?.invoice) {
+                            createdInvoiceId = saleData.data.invoice.id;
+                            receiptId = saleData.data.bookingReference || saleData.data.invoice.id;
+                            saleData.data.invoice.lineItems?.forEach((li: any) => {
+                              if (!combinedItems.some(ci => ci.name === li.description)) {
+                                combinedItems.push({
+                                  name: li.description,
+                                  qty: li.quantity,
+                                  price: li.unitPrice,
+                                  total: li.total,
+                                  department: li.department,
+                                  isMedicine: li.department === "PHARMACY"
+                                });
+                              }
+                            });
+                          }
+                          if (saleData.data?.tokens && saleData.data.tokens.length > 0) {
+                            saleData.data.tokens.forEach((t: any) => {
+                              tokenResultTokens.push({
+                                id: t.id,
+                                refNo: t.refNo,
+                                tokenNumber: t.tokenNumber,
+                                department: t.department,
+                                doctorName: t.department === "LAB" ? "Laboratory" : "Extra Service",
+                                patientName: saleData.data.patient?.fullName || posPatientName || "Walk-in Patient",
+                                status: t.status,
+                                appointmentDate: t.appointmentDate,
+                                roomNumber: t.roomNumber || null
+                              });
+                            });
+                          }
+                        } else {
+                          const err = await directSaleRes.json().catch(() => ({}));
+                          toast.error(err.error || "Direct sale processing failed");
+                          setIsProcessing(false);
+                          return;
+                        }
+                      } else {
+                        // Pure medicine walk-in sale
+                        const medicineCartItems = cart.filter(i => !i.department || i.department === "PHARMACY");
+                        if (medicineCartItems.length > 0) {
+                          const res = await apiFetch(`${process.env.NEXT_PUBLIC_API_URL}/pharmacy/sell`, {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({ 
+                              items: medicineCartItems, 
+                              paymentMethod: activePaymentMethod,
+                              prescriptionId: activePrescriptionId,
+                              patientId: activePatientId,
+                              visitId: activeVisitId,
+                              discount: discountPayload
+                            })
+                          });
+                          
+                          if (res.ok) {
+                            const responseData = await res.json();
+                            receiptId = responseData.invoiceId || responseData.id || receiptId;
+                            if (responseData.invoice?.id) {
+                              createdInvoiceId = responseData.invoice.id;
+                            }
+                          } else {
+                            const err = await res.json();
+                            toast.error(err.error || "Pharmacy payment failed");
+                            setIsProcessing(false);
+                            return;
+                          }
+                        }
+                      }
+                    } else {
+                      // If appointment/token was checked out, process any prescription medicine items
+                      const medicineCartItems = cart.filter(i => !i.department || i.department === "PHARMACY");
+                      if (medicineCartItems.length > 0) {
+                        const res = await apiFetch(`${process.env.NEXT_PUBLIC_API_URL}/pharmacy/sell`, {
+                          method: "POST",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({ 
+                            items: medicineCartItems, 
+                            paymentMethod: activePaymentMethod,
+                            prescriptionId: activePrescriptionId,
+                            patientId: activePatientId,
+                            visitId: activeVisitId,
+                            discount: discountPayload
+                          })
+                        });
+                        
+                        if (res.ok) {
+                          const responseData = await res.json();
+                          receiptId = pendingAppointmentPayload?.bookingReference || pendingTokenPayload?.refNo || createdInvoiceId || responseData.invoiceId || responseData.id || receiptId;
+                        } else {
+                          const err = await res.json();
+                          toast.error(err.error || "Pharmacy payment failed");
+                          setIsProcessing(false);
+                          return;
+                        }
+                      }
+                    }
+
+                    // Add any added extra services / lab tests from cart to combinedItems for printing fallback
                     const nonMedicineCartItems = cart.filter(i => i.department === "LAB" || i.department === "EXTRA_SERVICE");
                     nonMedicineCartItems.forEach(item => {
                       if (!combinedItems.some(ci => ci.name.includes(item.name))) {
@@ -2002,32 +2150,7 @@ export function POSPane() {
                       }
                     });
 
-                    let receiptId = tokenResultTokens?.[0]?.refNo || pendingAppointmentPayload?.bookingReference || createdInvoiceId || `TXN-${Date.now()}`;
-                    const medicineCartItems = cart.filter(i => !i.department || i.department === "PHARMACY");
-                    if (medicineCartItems.length > 0) {
-                      const res = await apiFetch(`${process.env.NEXT_PUBLIC_API_URL}/pharmacy/sell`, {
-                        method: "POST",
-                        headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({ 
-                          items: medicineCartItems, 
-                          paymentMethod: activePaymentMethod,
-                          prescriptionId: activePrescriptionId,
-                          patientId: activePatientId,
-                          visitId: activeVisitId,
-                          discount: discountPayload
-                        })
-                      });
-                      
-                      if (res.ok) {
-                        const responseData = await res.json();
-                        receiptId = pendingAppointmentPayload?.bookingReference || pendingTokenPayload?.refNo || createdInvoiceId || responseData.invoiceId || responseData.id || receiptId;
-                      } else {
-                        const err = await res.json();
-                        toast.error(err.error || "Pharmacy payment failed");
-                        setIsProcessing(false);
-                        return;
-                      }
-                    }
+                    receiptId = receiptId || tokenResultTokens?.[0]?.refNo || pendingAppointmentPayload?.bookingReference || createdInvoiceId || `TXN-${Date.now()}`;
                     
                     // 3. Finalize
                     const parsedReceived = parseFloat(receivedAmountInput) || total;
