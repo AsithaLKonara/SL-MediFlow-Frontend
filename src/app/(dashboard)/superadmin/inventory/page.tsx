@@ -650,6 +650,10 @@ export default function SuperAdminInventoryPage() {
             </p>
           </DialogHeader>
           <div className="grid gap-5 py-4">
+            <div className="bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 p-3 rounded-lg text-xs flex items-start gap-2">
+              <span className="font-bold shrink-0">Forward-Only Stock:</span>
+              <span>Stock price revisions spawn a new batch from remaining stock. Historical sales and dispenses remain tied to their original batch price.</span>
+            </div>
             <div className="grid gap-2">
               <Label htmlFor="batch">Supplier Batch ID</Label>
               <Input id="batch" value={batchNo} onChange={e => setBatchNo(e.target.value)} />

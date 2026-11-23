@@ -497,6 +497,10 @@ export default function ExtraServicesPage() {
             </DialogHeader>
             {editingService && (
               <div className="grid gap-4 py-4">
+                <div className="bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 p-3 rounded-lg text-xs flex items-start gap-2">
+                  <span className="font-bold shrink-0">Forward-Only Pricing:</span>
+                  <span>Price updates apply immediately to new orders and tokens. Historical bills and completed visits remain strictly unchanged.</span>
+                </div>
                 <div className="grid gap-2">
                   <Label>Service Title*</Label>
                   <Input 

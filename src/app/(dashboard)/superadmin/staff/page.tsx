@@ -559,6 +559,10 @@ export default function StaffManagementPage() {
                       </select>
                     </div>
                   </div>
+                  <div className="bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 p-3 rounded-lg text-xs flex items-start gap-2">
+                    <span className="font-bold shrink-0">Forward-Only Terms:</span>
+                    <span>Fee and commission updates apply to future appointments. Past doctor settlement statements and invoices remain strictly unchanged.</span>
+                  </div>
                   <div className="grid grid-cols-2 gap-4">
                     <div className="space-y-2">
                       <label className="text-sm font-medium">Specialty</label>
@@ -577,6 +581,10 @@ export default function StaffManagementPage() {
                         ))}
                       </select>
                     </div>
+                  </div>
+                  <div className="bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 p-3 rounded-lg text-xs flex items-start gap-2">
+                    <span className="font-bold shrink-0">Forward-Only Terms:</span>
+                    <span>Fee and commission updates apply to future appointments. Past doctor settlement statements and invoices remain strictly unchanged.</span>
                   </div>
                   <div className="grid grid-cols-2 gap-4">
                     <div className="space-y-2">

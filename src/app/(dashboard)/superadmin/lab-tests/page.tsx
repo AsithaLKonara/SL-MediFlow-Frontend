@@ -489,6 +489,10 @@ export default function LabTestTemplatesPage() {
           </DialogHeader>
           {editingTest && (
             <div className="grid gap-4 py-4">
+              <div className="bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 p-3 rounded-lg text-xs flex items-start gap-2">
+                <span className="font-bold shrink-0">Forward-Only Pricing:</span>
+                <span>Price updates apply immediately to new requests and tokens. Historical bills and completed requests remain strictly unchanged.</span>
+              </div>
               <div className="grid gap-2">
                 <Label>Test Name</Label>
                 <Input value={editingTest.name} onChange={e => setEditingTest({...editingTest, name: e.target.value})} placeholder="e.g. Complete Blood Count" />
