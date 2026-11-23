@@ -61,12 +61,12 @@ export const LiveVisitTracker: React.FC<LiveVisitTrackerProps> = ({ visit, patie
 
   if (!visit) {
     return (
-      <div className="bg-zinc-900/60 backdrop-blur-md border border-zinc-800/80 rounded-2xl p-5 text-center shadow-lg">
-        <div className="w-10 h-10 rounded-full bg-zinc-800/80 border border-zinc-700/60 mx-auto flex items-center justify-center text-zinc-400 mb-2.5">
+      <div className="bg-card border border-border rounded-2xl p-5 text-center shadow-sm">
+        <div className="w-10 h-10 rounded-full bg-muted border border-border mx-auto flex items-center justify-center text-muted-foreground mb-2.5">
           <Clock className="w-5 h-5" />
         </div>
-        <h3 className="text-sm font-semibold text-zinc-200">No Active Visit Today</h3>
-        <p className="text-xs text-zinc-400 max-w-md mx-auto mt-1">
+        <h3 className="text-sm font-semibold text-foreground">No Active Visit Today</h3>
+        <p className="text-xs text-muted-foreground max-w-md mx-auto mt-1">
           {patientName} does not have an in-progress consultation or lab queue today. You can review past prescriptions, diagnostic reports, and medical history below.
         </p>
       </div>
@@ -126,9 +126,9 @@ export const LiveVisitTracker: React.FC<LiveVisitTrackerProps> = ({ visit, patie
   ];
 
   return (
-    <div className="relative overflow-hidden bg-gradient-to-b from-zinc-900/90 via-zinc-900/70 to-zinc-950 border border-cyan-500/30 rounded-2xl p-5 shadow-2xl shadow-cyan-950/20 space-y-6">
+    <div className="relative overflow-hidden bg-card border border-cyan-500/30 rounded-2xl p-5 shadow-sm space-y-6">
       {/* Top Banner with Pulse */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-zinc-800/80 pb-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border pb-4">
         <div className="flex items-center gap-2.5">
           <div className="relative flex h-3.5 w-3.5">
             <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-cyan-400 opacity-75"></span>
@@ -136,18 +136,18 @@ export const LiveVisitTracker: React.FC<LiveVisitTrackerProps> = ({ visit, patie
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <h2 className="text-base font-bold text-white tracking-wide">Live Hospital Visit Tracker</h2>
-              <Badge className="bg-cyan-500/10 border-cyan-500/30 text-cyan-400 text-[10px] uppercase font-semibold">
+              <h2 className="text-base font-bold text-foreground tracking-wide">Live Hospital Visit Tracker</h2>
+              <Badge className="bg-cyan-500/10 border-cyan-500/30 text-cyan-600 dark:text-cyan-400 text-[10px] uppercase font-semibold">
                 Live Processing
               </Badge>
             </div>
-            <p className="text-xs text-zinc-400 mt-0.5">Real-time queue display and department processing for {patientName}</p>
+            <p className="text-xs text-muted-foreground mt-0.5">Real-time queue display and department processing for {patientName}</p>
           </div>
         </div>
 
         {/* Master Barcode Card */}
         {visit.masterBarcode && visit.masterBarcode !== "N/A" && (
-          <div className="bg-white/95 rounded-xl p-2 px-3 flex flex-col items-center justify-center shadow-md">
+          <div className="bg-white rounded-xl p-2 px-3 flex flex-col items-center justify-center shadow-md border border-border">
             <div className="h-9 flex items-center justify-center overflow-hidden">
               <Barcode
                 value={visit.masterBarcode}
@@ -170,22 +170,22 @@ export const LiveVisitTracker: React.FC<LiveVisitTrackerProps> = ({ visit, patie
       <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
         {/* Doctor Token */}
         {visit.consultationToken && (
-          <div className="bg-zinc-900/90 border border-cyan-500/40 rounded-xl p-3.5 flex items-center justify-between">
+          <div className="bg-muted/40 border border-cyan-500/40 rounded-xl p-3.5 flex items-center justify-between">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-lg bg-cyan-500/10 border border-cyan-500/30 flex items-center justify-center text-cyan-400">
+              <div className="w-10 h-10 rounded-lg bg-cyan-500/10 border border-cyan-500/30 flex items-center justify-center text-cyan-600 dark:text-cyan-400">
                 <Stethoscope className="w-5 h-5" />
               </div>
               <div>
-                <span className="text-[10px] uppercase font-semibold text-cyan-400 tracking-wider">Doctor Token</span>
-                <div className="text-xl font-black text-white tracking-tight">
+                <span className="text-[10px] uppercase font-semibold text-cyan-600 dark:text-cyan-400 tracking-wider">Doctor Token</span>
+                <div className="text-xl font-black text-foreground tracking-tight">
                   #{visit.consultationToken.tokenNumber}
                 </div>
-                <div className="text-xs text-zinc-300 font-medium truncate max-w-[150px]">
+                <div className="text-xs text-muted-foreground font-medium truncate max-w-[150px]">
                   {visit.consultationToken.doctorName}
                 </div>
               </div>
             </div>
-            <Badge variant="outline" className="border-cyan-500/40 text-cyan-300 bg-cyan-950/40 text-xs font-semibold px-2 py-1">
+            <Badge variant="outline" className="border-cyan-500/40 text-cyan-600 dark:text-cyan-300 bg-cyan-500/10 text-xs font-semibold px-2 py-1">
               <MapPin className="w-3 h-3 mr-1" />
               {visit.consultationToken.roomNumber}
             </Badge>
@@ -194,30 +194,30 @@ export const LiveVisitTracker: React.FC<LiveVisitTrackerProps> = ({ visit, patie
 
         {/* Lab Token */}
         {visit.labToken ? (
-          <div className="bg-zinc-900/90 border border-emerald-500/40 rounded-xl p-3.5 flex items-center justify-between">
+          <div className="bg-muted/40 border border-emerald-500/40 rounded-xl p-3.5 flex items-center justify-between">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-lg bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
+              <div className="w-10 h-10 rounded-lg bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-600 dark:text-emerald-400">
                 <FlaskConical className="w-5 h-5" />
               </div>
               <div>
-                <span className="text-[10px] uppercase font-semibold text-emerald-400 tracking-wider">Laboratory Token</span>
-                <div className="text-xl font-black text-white tracking-tight">
+                <span className="text-[10px] uppercase font-semibold text-emerald-600 dark:text-emerald-400 tracking-wider">Laboratory Token</span>
+                <div className="text-xl font-black text-foreground tracking-tight">
                   #{visit.labToken.tokenNumber}
                 </div>
-                <div className="text-xs text-zinc-300 font-medium">
+                <div className="text-xs text-muted-foreground font-medium">
                   {visit.labToken.testCount} Test(s) Ordered
                 </div>
               </div>
             </div>
-            <Badge variant="outline" className="border-emerald-500/40 text-emerald-300 bg-emerald-950/40 text-xs font-semibold px-2 py-1">
+            <Badge variant="outline" className="border-emerald-500/40 text-emerald-600 dark:text-emerald-300 bg-emerald-500/10 text-xs font-semibold px-2 py-1">
               Room 02
             </Badge>
           </div>
         ) : (
-          <div className="bg-zinc-900/40 border border-zinc-800 rounded-xl p-3.5 flex items-center gap-3 text-zinc-500">
+          <div className="bg-muted/30 border border-border rounded-xl p-3.5 flex items-center gap-3 text-muted-foreground">
             <FlaskConical className="w-5 h-5" />
             <div className="text-xs">
-              <div className="font-semibold text-zinc-400">Laboratory</div>
+              <div className="font-semibold text-foreground">Laboratory</div>
               <div>No lab investigations booked</div>
             </div>
           </div>
@@ -225,27 +225,27 @@ export const LiveVisitTracker: React.FC<LiveVisitTrackerProps> = ({ visit, patie
 
         {/* Extra Service Token */}
         {visit.extraServiceToken ? (
-          <div className="bg-zinc-900/90 border border-purple-500/40 rounded-xl p-3.5 flex items-center justify-between">
+          <div className="bg-muted/40 border border-purple-500/40 rounded-xl p-3.5 flex items-center justify-between">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-lg bg-purple-500/10 border border-purple-500/30 flex items-center justify-center text-purple-400">
+              <div className="w-10 h-10 rounded-lg bg-purple-500/10 border border-purple-500/30 flex items-center justify-center text-purple-600 dark:text-purple-400">
                 <Sparkles className="w-5 h-5" />
               </div>
               <div>
-                <span className="text-[10px] uppercase font-semibold text-purple-400 tracking-wider">Extra Service</span>
-                <div className="text-xl font-black text-white tracking-tight">
+                <span className="text-[10px] uppercase font-semibold text-purple-600 dark:text-purple-400 tracking-wider">Extra Service</span>
+                <div className="text-xl font-black text-foreground tracking-tight">
                   #{visit.extraServiceToken.tokenNumber}
                 </div>
               </div>
             </div>
-            <Badge variant="outline" className="border-purple-500/40 text-purple-300 bg-purple-950/40 text-xs font-semibold px-2 py-1">
+            <Badge variant="outline" className="border-purple-500/40 text-purple-600 dark:text-purple-300 bg-purple-500/10 text-xs font-semibold px-2 py-1">
               Treatment Room
             </Badge>
           </div>
         ) : (
-          <div className="bg-zinc-900/40 border border-zinc-800 rounded-xl p-3.5 flex items-center gap-3 text-zinc-500">
+          <div className="bg-muted/30 border border-border rounded-xl p-3.5 flex items-center gap-3 text-muted-foreground">
             <Pill className="w-5 h-5" />
             <div className="text-xs">
-              <div className="font-semibold text-zinc-400">Pharmacy Counter</div>
+              <div className="font-semibold text-foreground">Pharmacy Counter</div>
               <div>Ready upon checkout</div>
             </div>
           </div>
@@ -253,51 +253,51 @@ export const LiveVisitTracker: React.FC<LiveVisitTrackerProps> = ({ visit, patie
       </div>
 
       {/* Dynamic Queue Announcement Callout */}
-      <div className="bg-gradient-to-r from-cyan-950/60 to-zinc-900/80 border border-cyan-500/40 rounded-xl p-4 flex items-start gap-3.5">
-        <div className="w-8 h-8 rounded-full bg-cyan-500/20 border border-cyan-500/50 flex items-center justify-center text-cyan-300 shrink-0 mt-0.5">
+      <div className="bg-cyan-500/10 border border-cyan-500/30 rounded-xl p-4 flex items-start gap-3.5">
+        <div className="w-8 h-8 rounded-full bg-cyan-500/20 border border-cyan-500/50 flex items-center justify-center text-cyan-600 dark:text-cyan-300 shrink-0 mt-0.5">
           <Activity className="w-4 h-4 animate-pulse" />
         </div>
         <div className="space-y-1">
-          <div className="text-sm font-semibold text-white flex items-center gap-2">
+          <div className="text-sm font-semibold text-foreground flex items-center gap-2">
             <span>Status Update:</span>
             {visit.currentStage === "WAITING_DOCTOR" && (
-              <span className="text-amber-400">Waiting for Doctor Call</span>
+              <span className="text-amber-600 dark:text-amber-400">Waiting for Doctor Call</span>
             )}
             {visit.currentStage === "IN_CONSULTATION" && (
-              <span className="text-emerald-400 animate-pulse font-bold">In Doctor Consultation Room Now</span>
+              <span className="text-emerald-600 dark:text-emerald-400 animate-pulse font-bold">In Doctor Consultation Room Now</span>
             )}
             {visit.currentStage === "WAITING_LAB" && (
-              <span className="text-cyan-400">Please Proceed to Lab Room 02</span>
+              <span className="text-cyan-600 dark:text-cyan-400">Please Proceed to Lab Room 02</span>
             )}
             {visit.currentStage === "LAB_PROCESSING" && (
-              <span className="text-cyan-300">Specimen Collected — Analyzing</span>
+              <span className="text-cyan-600 dark:text-cyan-300">Specimen Collected — Analyzing</span>
             )}
             {visit.currentStage === "PHARMACY" && (
-              <span className="text-orange-400">Prescription at Central Pharmacy</span>
+              <span className="text-orange-600 dark:text-orange-400">Prescription at Central Pharmacy</span>
             )}
             {visit.currentStage === "COMPLETED" && (
-              <span className="text-emerald-400">Visit Successfully Completed</span>
+              <span className="text-emerald-600 dark:text-emerald-400">Visit Successfully Completed</span>
             )}
           </div>
 
-          <p className="text-xs text-zinc-300 leading-relaxed">
+          <p className="text-xs text-muted-foreground leading-relaxed">
             {visit.currentStage === "WAITING_DOCTOR" && (
               <>
-                There are <strong className="text-amber-400 font-bold">{visit.queueAhead}</strong> patients ahead of your token in{" "}
-                <strong className="text-white">{visit.consultationToken?.roomNumber || "Consultation Room"}</strong>. Please remain seated near the hallway display screen.
+                There are <strong className="text-amber-600 dark:text-amber-400 font-bold">{visit.queueAhead}</strong> patients ahead of your token in{" "}
+                <strong className="text-foreground">{visit.consultationToken?.roomNumber || "Consultation Room"}</strong>. Please remain seated near the hallway display screen.
               </>
             )}
             {visit.currentStage === "IN_CONSULTATION" && (
               <>
                 The doctor has called your token. Please proceed immediately to{" "}
-                <strong className="text-emerald-400">{visit.consultationToken?.roomNumber}</strong> with{" "}
-                <strong className="text-white">{visit.consultationToken?.doctorName}</strong>.
+                <strong className="text-emerald-600 dark:text-emerald-400">{visit.consultationToken?.roomNumber}</strong> with{" "}
+                <strong className="text-foreground">{visit.consultationToken?.doctorName}</strong>.
               </>
             )}
             {visit.currentStage === "WAITING_LAB" && (
               <>
                 Your doctor requested diagnostic tests. Please proceed to the Phlebotomy Counter at{" "}
-                <strong className="text-cyan-300">Room 02</strong> with your Master Barcode.
+                <strong className="text-cyan-600 dark:text-cyan-300">Room 02</strong> with your Master Barcode.
               </>
             )}
             {visit.currentStage === "LAB_PROCESSING" && (
@@ -321,7 +321,7 @@ export const LiveVisitTracker: React.FC<LiveVisitTrackerProps> = ({ visit, patie
 
       {/* 5-Stage Visual Stepper */}
       <div className="space-y-3 pt-1">
-        <div className="flex items-center justify-between text-xs text-zinc-400 font-semibold px-1">
+        <div className="flex items-center justify-between text-xs text-muted-foreground font-semibold px-1">
           <span>Patient Journey Workflow</span>
           <span>Stage {currentStageIndex + 1} of 5</span>
         </div>
@@ -338,20 +338,20 @@ export const LiveVisitTracker: React.FC<LiveVisitTrackerProps> = ({ visit, patie
                 key={idx}
                 className={`relative p-3 rounded-xl border transition-all ${
                   isCurrent
-                    ? "bg-gradient-to-b from-cyan-950/60 to-zinc-900/90 border-cyan-500 shadow-lg shadow-cyan-950/40 text-white"
+                    ? "bg-cyan-500/10 border-cyan-500 shadow-sm text-foreground"
                     : isCompleted
-                    ? "bg-emerald-950/20 border-emerald-800/40 text-emerald-300"
-                    : "bg-zinc-900/30 border-zinc-800/50 text-zinc-500"
+                    ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-600 dark:text-emerald-300"
+                    : "bg-muted/30 border-border text-muted-foreground"
                 }`}
               >
                 <div className="flex items-center justify-between mb-2">
                   <div
                     className={`w-7 h-7 rounded-lg flex items-center justify-center text-xs font-bold border ${
                       isCurrent
-                        ? "bg-cyan-500 text-zinc-950 border-cyan-400 animate-pulse"
+                        ? "bg-cyan-500 text-white border-cyan-400 animate-pulse"
                         : isCompleted
                         ? "bg-emerald-600 text-white border-emerald-500"
-                        : "bg-zinc-800 text-zinc-500 border-zinc-700"
+                        : "bg-muted text-muted-foreground border-border"
                     }`}
                   >
                     {isCompleted ? <CheckCircle2 className="w-4 h-4" /> : idx + 1}
@@ -364,14 +364,14 @@ export const LiveVisitTracker: React.FC<LiveVisitTrackerProps> = ({ visit, patie
                   )}
                 </div>
 
-                <div className="font-semibold text-xs leading-tight mb-0.5 text-zinc-100">
+                <div className="font-semibold text-xs leading-tight mb-0.5 text-foreground">
                   {st.title}
                 </div>
-                <div className="text-[11px] text-zinc-400 truncate">
+                <div className="text-[11px] text-muted-foreground truncate">
                   {st.subtitle}
                 </div>
                 {st.meta && (
-                  <div className="text-[10px] font-mono font-medium text-cyan-400 mt-1">
+                  <div className="text-[10px] font-mono font-medium text-cyan-600 dark:text-cyan-400 mt-1">
                     {st.meta}
                   </div>
                 )}

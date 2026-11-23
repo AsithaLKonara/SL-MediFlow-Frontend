@@ -1792,7 +1792,7 @@ export function TokenPane() {
                         >
                           {isInPos ? (
                             <>
-                              <CheckCircle className="w-3.5 h-3.5 text-white/90" />
+                              <CheckCircle className="w-3.5 h-3.5 text-primary-foreground" />
                               Active in POS (Manage & Print)
                             </>
                           ) : (

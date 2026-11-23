@@ -118,15 +118,15 @@ export default function PatientDashboard() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-zinc-950 flex flex-col items-center justify-center space-y-4">
+      <div className="min-h-screen bg-background text-foreground flex flex-col items-center justify-center space-y-4">
         <div className="relative flex items-center justify-center">
           <div className="w-16 h-16 rounded-2xl bg-orange-500/10 border border-orange-500/30 flex items-center justify-center">
             <Loader2 className="w-8 h-8 text-orange-500 animate-spin" />
           </div>
         </div>
         <div className="text-center">
-          <h2 className="text-base font-semibold text-zinc-200">Accessing Medical Vault</h2>
-          <p className="text-xs text-zinc-500 mt-0.5">Decrypting household records & real-time queue manifest...</p>
+          <h2 className="text-base font-semibold text-foreground">Accessing Medical Vault</h2>
+          <p className="text-xs text-muted-foreground mt-0.5">Decrypting household records & real-time queue manifest...</p>
         </div>
       </div>
     );
@@ -134,10 +134,10 @@ export default function PatientDashboard() {
 
   if (!data || !data.activePatient) {
     return (
-      <div className="min-h-screen bg-zinc-950 flex flex-col items-center justify-center text-center p-4">
-        <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6 max-w-sm space-y-4">
-          <h3 className="text-base font-bold text-white">No Patient Record Found</h3>
-          <p className="text-xs text-zinc-400">Please sign in again with your registered phone number.</p>
+      <div className="min-h-screen bg-background text-foreground flex flex-col items-center justify-center text-center p-4">
+        <div className="bg-card border border-border rounded-2xl p-6 max-w-sm space-y-4">
+          <h3 className="text-base font-bold text-foreground">No Patient Record Found</h3>
+          <p className="text-xs text-muted-foreground">Please sign in again with your registered phone number.</p>
           <Button onClick={handleLogout} className="w-full bg-orange-600 hover:bg-orange-500 text-white">
             Return to Login
           </Button>
@@ -149,27 +149,27 @@ export default function PatientDashboard() {
   const { activePatient, activeVisit, familyMembers, prescriptions, labRequests, appointments, invoices } = data;
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-zinc-950 via-zinc-900 to-zinc-950 text-zinc-100 pb-24 selection:bg-orange-500/30 selection:text-orange-200">
+    <div className="min-h-screen bg-background text-foreground pb-24 selection:bg-orange-500/30 selection:text-orange-200">
       {/* Top Navigation Bar */}
-      <header className="sticky top-0 z-30 bg-zinc-950/80 backdrop-blur-xl border-b border-zinc-800/80 shadow-md">
+      <header className="sticky top-0 z-30 bg-card/80 backdrop-blur-xl border-b border-border shadow-xs">
         <div className="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between gap-4">
           {/* Brand */}
           <div className="flex items-center gap-3">
-            <img src="/logo.png" alt="Amaz Hospital" className="h-8 object-contain brightness-0 invert" />
+            <img src="/logo.png" alt="Amaz Hospital" className="h-8 object-contain dark:brightness-0 dark:invert" />
             <div>
               <div className="flex items-center gap-2">
                 <span className="font-extrabold text-sm tracking-wider uppercase text-red-500">
                   AMAZ Hospital Holdings
                 </span>
-                <Badge variant="outline" className="hidden sm:inline-flex border-zinc-800 text-zinc-400 text-[10px]">
+                <Badge variant="outline" className="hidden sm:inline-flex border-border text-muted-foreground text-[10px]">
                   Patient Portal
                 </Badge>
               </div>
-              <p className="text-[11px] text-zinc-400 flex items-center gap-1.5">
-                <Phone className="w-3 h-3 text-zinc-500" />
+              <p className="text-[11px] text-muted-foreground flex items-center gap-1.5">
+                <Phone className="w-3 h-3 text-muted-foreground" />
                 <span>+94 47 223 9090</span>
-                <span className="text-zinc-600">•</span>
-                <span className="text-zinc-500">Debarawewa, Tissamaharama</span>
+                <span>•</span>
+                <span>Debarawewa, Tissamaharama</span>
               </p>
             </div>
           </div>
@@ -181,9 +181,9 @@ export default function PatientDashboard() {
               size="sm"
               onClick={() => loadData(activePatient.id, true)}
               disabled={refreshing}
-              className="border-zinc-800 bg-zinc-900/60 hover:bg-zinc-800 text-zinc-300 text-xs h-8 px-2.5"
+              className="border-border bg-card hover:bg-muted text-foreground text-xs h-8 px-2.5"
             >
-              <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? "animate-spin text-orange-400" : ""}`} />
+              <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? "animate-spin text-orange-500" : ""}`} />
               <span className="hidden sm:inline ml-1.5">Sync</span>
             </Button>
 
@@ -191,7 +191,7 @@ export default function PatientDashboard() {
               variant="ghost"
               size="sm"
               onClick={handleLogout}
-              className="text-zinc-400 hover:text-red-400 hover:bg-red-500/10 text-xs h-8 px-2.5"
+              className="text-muted-foreground hover:text-red-500 hover:bg-red-500/10 text-xs h-8 px-2.5"
             >
               <LogOut className="w-3.5 h-3.5 mr-1.5" />
               <span className="hidden sm:inline">Logout</span>
@@ -203,9 +203,9 @@ export default function PatientDashboard() {
       {/* Main Body */}
       <main className="max-w-6xl mx-auto px-4 pt-6 space-y-6">
         {/* Active Patient Identity Header Card */}
-        <div className="bg-gradient-to-r from-zinc-900 via-zinc-900/90 to-zinc-950 border border-zinc-800/80 rounded-2xl p-5 shadow-xl flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="bg-card border border-border rounded-2xl p-5 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="flex items-center gap-3.5">
-            <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-orange-500 to-amber-600 flex items-center justify-center font-bold text-base text-white shadow-lg shadow-orange-950/40">
+            <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-orange-500 to-amber-600 flex items-center justify-center font-bold text-base text-white shadow-md shadow-orange-950/20">
               {activePatient.fullName
                 .split(" ")
                 .map((n) => n[0])
@@ -216,29 +216,29 @@ export default function PatientDashboard() {
 
             <div>
               <div className="flex items-center gap-2 flex-wrap">
-                <h1 className="text-lg font-bold text-white tracking-tight">{activePatient.fullName}</h1>
+                <h1 className="text-lg font-bold text-foreground tracking-tight">{activePatient.fullName}</h1>
                 {activePatient.patientId && (
-                  <Badge variant="outline" className="border-zinc-700 bg-zinc-800/60 font-mono text-[11px] text-zinc-300">
+                  <Badge variant="outline" className="border-border bg-muted/60 font-mono text-[11px] text-foreground">
                     MRN: {activePatient.patientId}
                   </Badge>
                 )}
                 {activeVisit && (
-                  <Badge className="bg-cyan-500/20 border-cyan-500/40 text-cyan-300 text-[10px] font-semibold animate-pulse">
+                  <Badge className="bg-cyan-500/20 border-cyan-500/40 text-cyan-600 dark:text-cyan-300 text-[10px] font-semibold animate-pulse">
                     Live In-Hospital
                   </Badge>
                 )}
               </div>
 
-              <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-400 mt-1">
-                <span>Phone: <strong className="text-zinc-200 font-mono">{activePatient.phone}</strong></span>
+              <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground mt-1">
+                <span>Phone: <strong className="text-foreground font-mono">{activePatient.phone}</strong></span>
                 <span>•</span>
-                <span>Age: <strong className="text-zinc-200">{activePatient.ageFallback ? `${activePatient.ageFallback} yrs` : "N/A"}</strong></span>
+                <span>Age: <strong className="text-foreground">{activePatient.ageFallback ? `${activePatient.ageFallback} yrs` : "N/A"}</strong></span>
                 <span>•</span>
-                <span>Gender: <strong className="text-zinc-200">{activePatient.gender || "Not Specified"}</strong></span>
+                <span>Gender: <strong className="text-foreground">{activePatient.gender || "Not Specified"}</strong></span>
                 {activePatient.bloodGroup && (
                   <>
                     <span>•</span>
-                    <span>Blood: <strong className="text-red-400">{activePatient.bloodGroup}</strong></span>
+                    <span>Blood: <strong className="text-red-500">{activePatient.bloodGroup}</strong></span>
                   </>
                 )}
               </div>
@@ -247,8 +247,8 @@ export default function PatientDashboard() {
 
           <div className="flex items-center gap-2 self-start md:self-center">
             <div className="text-right text-xs">
-              <span className="text-zinc-400">Records Found</span>
-              <div className="font-bold text-zinc-200">
+              <span className="text-muted-foreground">Records Found</span>
+              <div className="font-bold text-foreground">
                 {prescriptions.length} Rx • {labRequests.length} Labs • {appointments.length} Visits
               </div>
             </div>
@@ -271,21 +271,21 @@ export default function PatientDashboard() {
 
         {/* Navigation Tabs for Medical Vault */}
         <div className="space-y-4">
-          <div className="flex items-center justify-between border-b border-zinc-800/80 pb-1">
+          <div className="flex items-center justify-between border-b border-border pb-1">
             <div className="flex items-center gap-1.5 overflow-x-auto py-1 scrollbar-none">
               <button
                 type="button"
                 onClick={() => setActiveTab("prescriptions")}
                 className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold transition-all whitespace-nowrap ${
                   activeTab === "prescriptions"
-                    ? "bg-orange-500 text-white shadow-md shadow-orange-950/40"
-                    : "bg-zinc-900/60 hover:bg-zinc-800 text-zinc-400 hover:text-zinc-200 border border-zinc-800/60"
+                    ? "bg-orange-500 text-white shadow-md shadow-orange-950/20"
+                    : "bg-muted/40 hover:bg-muted text-muted-foreground hover:text-foreground border border-border"
                 }`}
               >
                 <Pill className="w-4 h-4" />
                 <span>Prescriptions</span>
                 <span className={`px-1.5 py-0.2 rounded-full text-[10px] ${
-                  activeTab === "prescriptions" ? "bg-black/20 text-white" : "bg-zinc-800 text-zinc-400"
+                  activeTab === "prescriptions" ? "bg-black/20 text-white" : "bg-muted text-muted-foreground"
                 }`}>
                   {prescriptions.length}
                 </span>
@@ -296,14 +296,14 @@ export default function PatientDashboard() {
                 onClick={() => setActiveTab("labs")}
                 className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold transition-all whitespace-nowrap ${
                   activeTab === "labs"
-                    ? "bg-cyan-600 text-white shadow-md shadow-cyan-950/40"
-                    : "bg-zinc-900/60 hover:bg-zinc-800 text-zinc-400 hover:text-zinc-200 border border-zinc-800/60"
+                    ? "bg-cyan-600 text-white shadow-md shadow-cyan-950/20"
+                    : "bg-muted/40 hover:bg-muted text-muted-foreground hover:text-foreground border border-border"
                 }`}
               >
                 <FlaskConical className="w-4 h-4" />
                 <span>Diagnostic Lab Reports</span>
                 <span className={`px-1.5 py-0.2 rounded-full text-[10px] ${
-                  activeTab === "labs" ? "bg-black/20 text-white" : "bg-zinc-800 text-zinc-400"
+                  activeTab === "labs" ? "bg-black/20 text-white" : "bg-muted text-muted-foreground"
                 }`}>
                   {labRequests.length}
                 </span>
@@ -314,14 +314,14 @@ export default function PatientDashboard() {
                 onClick={() => setActiveTab("consultations")}
                 className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold transition-all whitespace-nowrap ${
                   activeTab === "consultations"
-                    ? "bg-blue-600 text-white shadow-md shadow-blue-950/40"
-                    : "bg-zinc-900/60 hover:bg-zinc-800 text-zinc-400 hover:text-zinc-200 border border-zinc-800/60"
+                    ? "bg-blue-600 text-white shadow-md shadow-blue-950/20"
+                    : "bg-muted/40 hover:bg-muted text-muted-foreground hover:text-foreground border border-border"
                 }`}
               >
                 <Stethoscope className="w-4 h-4" />
                 <span>Doctor Visits</span>
                 <span className={`px-1.5 py-0.2 rounded-full text-[10px] ${
-                  activeTab === "consultations" ? "bg-black/20 text-white" : "bg-zinc-800 text-zinc-400"
+                  activeTab === "consultations" ? "bg-black/20 text-white" : "bg-muted text-muted-foreground"
                 }`}>
                   {appointments.length}
                 </span>
@@ -332,14 +332,14 @@ export default function PatientDashboard() {
                 onClick={() => setActiveTab("invoices")}
                 className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold transition-all whitespace-nowrap ${
                   activeTab === "invoices"
-                    ? "bg-emerald-600 text-white shadow-md shadow-emerald-950/40"
-                    : "bg-zinc-900/60 hover:bg-zinc-800 text-zinc-400 hover:text-zinc-200 border border-zinc-800/60"
+                    ? "bg-emerald-600 text-white shadow-md shadow-emerald-950/20"
+                    : "bg-muted/40 hover:bg-muted text-muted-foreground hover:text-foreground border border-border"
                 }`}
               >
                 <Receipt className="w-4 h-4" />
                 <span>Billing & Invoices</span>
                 <span className={`px-1.5 py-0.2 rounded-full text-[10px] ${
-                  activeTab === "invoices" ? "bg-black/20 text-white" : "bg-zinc-800 text-zinc-400"
+                  activeTab === "invoices" ? "bg-black/20 text-white" : "bg-muted text-muted-foreground"
                 }`}>
                   {invoices.length}
                 </span>

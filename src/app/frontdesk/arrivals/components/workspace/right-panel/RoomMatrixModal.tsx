@@ -104,10 +104,10 @@ export function RoomMatrixModal({ open, onOpenChange, doctorName, onAssign, sele
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-2xl bg-zinc-950 border-zinc-800 text-white">
+      <DialogContent className="sm:max-w-2xl bg-card border-border text-foreground">
         <DialogHeader>
           <DialogTitle className="text-xl">Room Assignment Matrix</DialogTitle>
-          <DialogDescription className="text-zinc-400">
+          <DialogDescription className="text-muted-foreground">
             Assign {doctorName} to a consultation room.
           </DialogDescription>
         </DialogHeader>
@@ -126,17 +126,17 @@ export function RoomMatrixModal({ open, onOpenChange, doctorName, onAssign, sele
                   className={`p-3 rounded-xl border cursor-pointer transition-colors ${
                     selectedRoom === room.id 
                       ? 'border-orange-500 bg-orange-500/10' 
-                      : 'border-zinc-800 bg-zinc-900 hover:border-zinc-700'
+                      : 'border-border bg-muted/40 hover:bg-muted/70'
                   }`}
                 >
                   <div className="font-semibold text-sm">{room.name}</div>
-                  <div className="text-[10px] text-zinc-500 mt-1 space-y-1">
+                  <div className="text-[10px] text-muted-foreground mt-1 space-y-1">
                     {room.bookings.length === 0 ? (
                       <span className="text-green-500">Available</span>
                     ) : (
                       room.bookings.map((b, i) => (
-                        <div key={i} className="bg-zinc-800 p-1 rounded">
-                          <span className={b.status === "LEFT" ? "text-zinc-400 line-through" : "text-orange-400"}>
+                        <div key={i} className="bg-muted p-1 rounded">
+                          <span className={b.status === "LEFT" ? "text-muted-foreground line-through" : "text-orange-500 dark:text-orange-400"}>
                             {b.startTime}-{b.endTime}
                           </span>
                           <br/>
@@ -149,11 +149,11 @@ export function RoomMatrixModal({ open, onOpenChange, doctorName, onAssign, sele
               ))}
             </div>
 
-            <div className="mt-6 p-4 bg-zinc-900 rounded-xl border border-zinc-800 space-y-4">
+            <div className="mt-6 p-4 bg-muted/30 rounded-xl border border-border space-y-4">
               <div className="space-y-2">
-                <label className="text-sm font-medium text-zinc-300">Doctor Schedule Session</label>
+                <label className="text-sm font-medium text-foreground">Doctor Schedule Session</label>
                 <Select value={selectedSession} onValueChange={handleSessionChange}>
-                  <SelectTrigger className="bg-zinc-950 border-zinc-800">
+                  <SelectTrigger className="bg-background border-border">
                     <SelectValue placeholder="Select a session..." />
                   </SelectTrigger>
                   <SelectContent>
@@ -169,21 +169,21 @@ export function RoomMatrixModal({ open, onOpenChange, doctorName, onAssign, sele
 
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <label className="text-sm font-medium text-zinc-300">Expected Start Time</label>
+                  <label className="text-sm font-medium text-foreground">Expected Start Time</label>
                   <Input 
                     type="time" 
                     value={startTime} 
                     onChange={e => setStartTime(e.target.value)}
-                    className="bg-zinc-950 border-zinc-800 focus-visible:ring-orange-500"
+                    className="bg-background border-border focus-visible:ring-orange-500"
                   />
                 </div>
                 <div className="space-y-2">
-                  <label className="text-sm font-medium text-zinc-300">Expected End Time</label>
+                  <label className="text-sm font-medium text-foreground">Expected End Time</label>
                   <Input 
                     type="time" 
                     value={endTime} 
                     onChange={e => setEndTime(e.target.value)}
-                    className="bg-zinc-950 border-zinc-800 focus-visible:ring-orange-500"
+                    className="bg-background border-border focus-visible:ring-orange-500"
                   />
                 </div>
               </div>

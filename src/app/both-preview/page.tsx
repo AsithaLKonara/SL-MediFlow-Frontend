@@ -52,11 +52,11 @@ export default function BothPreviewPage() {
   });
 
   return (
-    <div className="min-h-screen bg-slate-100 p-8 flex flex-col items-center">
-      <div className="w-full max-w-2xl bg-white p-6 rounded-lg shadow-sm mb-6 flex justify-between items-center">
+    <div className="min-h-screen bg-slate-100 dark:bg-background text-foreground p-8 flex flex-col items-center">
+      <div className="w-full max-w-2xl bg-card border border-border text-card-foreground p-6 rounded-lg shadow-sm mb-6 flex justify-between items-center">
         <div>
           <h1 className="text-xl font-bold">80mm Thermal Combined (Both) Preview</h1>
-          <p className="text-sm text-gray-500">Live preview of Token + Bill single 80mm slip without medicine unit prices</p>
+          <p className="text-sm text-muted-foreground">Live preview of Token + Bill single 80mm slip without medicine unit prices</p>
         </div>
         <Button onClick={() => handlePrint()} className="gap-2">
           <Printer className="w-4 h-4" />

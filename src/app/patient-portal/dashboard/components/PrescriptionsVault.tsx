@@ -58,12 +58,12 @@ function parseDosageTiming(freqStr: string) {
 export const PrescriptionsVault: React.FC<PrescriptionsVaultProps> = ({ prescriptions }) => {
   if (!prescriptions || prescriptions.length === 0) {
     return (
-      <div className="bg-zinc-900/60 backdrop-blur-md border border-zinc-800/80 rounded-2xl p-8 text-center">
-        <div className="w-12 h-12 rounded-full bg-zinc-800 border border-zinc-700/60 mx-auto flex items-center justify-center text-zinc-400 mb-3">
+      <div className="bg-card border border-border rounded-2xl p-8 text-center shadow-sm">
+        <div className="w-12 h-12 rounded-full bg-muted border border-border mx-auto flex items-center justify-center text-muted-foreground mb-3">
           <Pill className="w-6 h-6" />
         </div>
-        <h3 className="text-base font-semibold text-zinc-200">No Prescriptions on File</h3>
-        <p className="text-xs text-zinc-400 mt-1 max-w-sm mx-auto">
+        <h3 className="text-base font-semibold text-foreground">No Prescriptions on File</h3>
+        <p className="text-xs text-muted-foreground mt-1 max-w-sm mx-auto">
           Prescriptions written by your doctor during consultations will appear here with scheduled dosage directions.
         </p>
       </div>
@@ -81,19 +81,19 @@ export const PrescriptionsVault: React.FC<PrescriptionsVaultProps> = ({ prescrip
         });
 
         return (
-          <Card key={rx.id} className="bg-zinc-900/80 backdrop-blur-md border-zinc-800/80 text-white shadow-xl overflow-hidden">
-            <CardHeader className="bg-zinc-900/90 border-b border-zinc-800/80 p-4 pb-3">
+          <Card key={rx.id} className="bg-card border-border text-foreground shadow-sm overflow-hidden">
+            <CardHeader className="bg-muted/40 border-b border-border p-4 pb-3">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <div className="flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-lg bg-orange-500/10 border border-orange-500/30 flex items-center justify-center text-orange-400">
+                  <div className="w-8 h-8 rounded-lg bg-orange-500/10 border border-orange-500/30 flex items-center justify-center text-orange-500">
                     <Stethoscope className="w-4 h-4" />
                   </div>
                   <div>
-                    <CardTitle className="text-sm font-bold text-zinc-100 flex items-center gap-2">
+                    <CardTitle className="text-sm font-bold text-foreground flex items-center gap-2">
                       <span>Doctor: {rx.doctorName || "Assigned Physician"}</span>
                     </CardTitle>
                     {rx.diagnosis && (
-                      <p className="text-xs text-orange-400 font-medium mt-0.5">
+                      <p className="text-xs text-orange-600 dark:text-orange-400 font-medium mt-0.5">
                         Diagnosis: {rx.diagnosis}
                       </p>
                     )}
@@ -105,14 +105,14 @@ export const PrescriptionsVault: React.FC<PrescriptionsVaultProps> = ({ prescrip
                     variant="outline"
                     className={`text-xs font-medium px-2.5 py-0.5 rounded-full ${
                       isDispensed
-                        ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-400"
-                        : "bg-amber-500/10 border-amber-500/30 text-amber-400"
+                        ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-600 dark:text-emerald-400"
+                        : "bg-amber-500/10 border-amber-500/30 text-amber-600 dark:text-amber-400"
                     }`}
                   >
                     {isDispensed ? <CheckCircle2 className="w-3 h-3 mr-1 inline" /> : null}
                     {isDispensed ? "Dispensed by Pharmacy" : "Prescribed"}
                   </Badge>
-                  <span className="text-xs text-zinc-400 flex items-center gap-1">
+                  <span className="text-xs text-muted-foreground flex items-center gap-1">
                     <Calendar className="w-3 h-3" />
                     {dateStr}
                   </span>
@@ -129,29 +129,29 @@ export const PrescriptionsVault: React.FC<PrescriptionsVaultProps> = ({ prescrip
                   return (
                     <div
                       key={item.id}
-                      className="bg-zinc-950/60 border border-zinc-800/80 rounded-xl p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:border-zinc-700/80 transition-all"
+                      className="bg-muted/20 border border-border rounded-xl p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:border-primary/40 transition-all"
                     >
                       <div className="space-y-1">
                         <div className="flex items-center gap-2">
-                          <span className="font-semibold text-sm text-zinc-100">{item.drugName}</span>
+                          <span className="font-semibold text-sm text-foreground">{item.drugName}</span>
                           {item.medicine?.strength && (
-                            <Badge variant="outline" className="border-zinc-700 text-zinc-300 text-[10px]">
+                            <Badge variant="outline" className="border-border text-foreground text-[10px]">
                               {item.medicine.strength}
                             </Badge>
                           )}
                           {item.dosage && (
-                            <span className="text-xs text-zinc-400 font-medium">({item.dosage})</span>
+                            <span className="text-xs text-muted-foreground font-medium">({item.dosage})</span>
                           )}
                         </div>
 
                         {item.medicine?.genericName && (
-                          <div className="text-xs text-zinc-400">
-                            Generic: <span className="text-zinc-300 italic">{item.medicine.genericName}</span>
+                          <div className="text-xs text-muted-foreground">
+                            Generic: <span className="text-foreground italic">{item.medicine.genericName}</span>
                           </div>
                         )}
 
                         {item.instructions && (
-                          <div className="text-xs text-orange-400/90 font-medium flex items-center gap-1.5">
+                          <div className="text-xs text-orange-600 dark:text-orange-400/90 font-medium flex items-center gap-1.5">
                             <span>Directions: {item.instructions}</span>
                           </div>
                         )}
@@ -159,25 +159,25 @@ export const PrescriptionsVault: React.FC<PrescriptionsVaultProps> = ({ prescrip
 
                       {/* Daily Schedule Chips */}
                       <div className="flex items-center gap-2 shrink-0">
-                        <div className="flex items-center gap-1 bg-zinc-900 border border-zinc-800 rounded-lg p-1 px-2 text-xs">
-                          <div className="flex items-center gap-1 px-1.5 py-0.5 rounded text-amber-300 bg-amber-500/10">
+                        <div className="flex items-center gap-1 bg-background border border-border rounded-lg p-1 px-2 text-xs">
+                          <div className="flex items-center gap-1 px-1.5 py-0.5 rounded text-amber-600 dark:text-amber-300 bg-amber-500/10">
                             <Sunrise className="w-3 h-3" />
                             <span className="font-mono font-bold text-[11px]">{timing.morning}</span>
                           </div>
-                          <span className="text-zinc-600">:</span>
-                          <div className="flex items-center gap-1 px-1.5 py-0.5 rounded text-orange-300 bg-orange-500/10">
+                          <span className="text-muted-foreground">:</span>
+                          <div className="flex items-center gap-1 px-1.5 py-0.5 rounded text-orange-600 dark:text-orange-300 bg-orange-500/10">
                             <Sun className="w-3 h-3" />
                             <span className="font-mono font-bold text-[11px]">{timing.noon}</span>
                           </div>
-                          <span className="text-zinc-600">:</span>
-                          <div className="flex items-center gap-1 px-1.5 py-0.5 rounded text-indigo-300 bg-indigo-500/10">
+                          <span className="text-muted-foreground">:</span>
+                          <div className="flex items-center gap-1 px-1.5 py-0.5 rounded text-indigo-600 dark:text-indigo-300 bg-indigo-500/10">
                             <Moon className="w-3 h-3" />
                             <span className="font-mono font-bold text-[11px]">{timing.night}</span>
                           </div>
                         </div>
 
                         {item.frequency && (
-                          <Badge variant="outline" className="border-zinc-700 text-zinc-300 text-xs">
+                          <Badge variant="outline" className="border-border text-foreground text-xs">
                             {item.frequency}
                           </Badge>
                         )}
@@ -188,10 +188,10 @@ export const PrescriptionsVault: React.FC<PrescriptionsVaultProps> = ({ prescrip
               </div>
 
               {rx.notes && (
-                <div className="bg-zinc-950/40 border border-zinc-800 rounded-lg p-2.5 text-xs text-zinc-400 flex items-start gap-2">
-                  <AlertCircle className="w-4 h-4 text-orange-400 shrink-0 mt-0.5" />
+                <div className="bg-muted/30 border border-border rounded-lg p-2.5 text-xs text-muted-foreground flex items-start gap-2">
+                  <AlertCircle className="w-4 h-4 text-orange-500 shrink-0 mt-0.5" />
                   <div>
-                    <strong className="text-zinc-300">Doctor Note: </strong>
+                    <strong className="text-foreground">Doctor Note: </strong>
                     {rx.notes}
                   </div>
                 </div>

@@ -94,25 +94,25 @@ export default function PatientPortalLogin() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-zinc-950 p-4 selection:bg-orange-500/20">
-      <div className="w-full max-w-md bg-zinc-900 border border-zinc-800 rounded-2xl shadow-2xl p-8 space-y-6">
+    <div className="min-h-screen flex items-center justify-center bg-background text-foreground p-4 selection:bg-orange-500/20">
+      <div className="w-full max-w-md bg-card border border-border rounded-2xl shadow-2xl p-8 space-y-6">
         {/* Hospital Header */}
-        <div className="flex flex-col items-center border-b border-zinc-800 pb-6 text-center">
-          <img src="/logo.png" alt="Amaz Hospital" className="h-14 object-contain mb-3 brightness-0 invert" />
+        <div className="flex flex-col items-center border-b border-border pb-6 text-center">
+          <img src="/logo.png" alt="Amaz Hospital" className="h-14 object-contain mb-3 dark:brightness-0 dark:invert" />
           <h1 className="text-base font-bold text-red-500 tracking-wider uppercase">Amaz Hospital Holdings</h1>
-          <p className="text-xs text-zinc-400 mt-1">Debarawewa, Tissamaharama<br />T. +94 47 223 9090 | amazhospital88@gmail.com | amazhospital.lk</p>
+          <p className="text-xs text-muted-foreground mt-1">Debarawewa, Tissamaharama<br />T. +94 47 223 9090 | amazhospital88@gmail.com | amazhospital.lk</p>
         </div>
 
         <div className="text-center">
-          <h2 className="text-2xl font-bold text-white tracking-tight">Patient Portal</h2>
-          <p className="text-zinc-400 mt-1 text-sm">Access your clinical reports, lab results & prescriptions securely.</p>
+          <h2 className="text-2xl font-bold text-foreground tracking-tight">Patient Portal</h2>
+          <p className="text-muted-foreground mt-1 text-sm">Access your clinical reports, lab results & prescriptions securely.</p>
         </div>
         
         {step === 1 ? (
           <div className="space-y-5">
             <div className="space-y-2">
-              <label className="text-sm font-medium text-zinc-300 flex items-center gap-2">
-                <Phone className="w-4 h-4 text-orange-400" />
+              <label className="text-sm font-medium text-foreground flex items-center gap-2">
+                <Phone className="w-4 h-4 text-orange-500" />
                 Registered Phone Number
               </label>
               <Input 
@@ -122,9 +122,9 @@ export default function PatientPortalLogin() {
                 onChange={e => setPhone(e.target.value)}
                 onKeyDown={e => { if (e.key === "Enter") requestOTP(false); }}
                 autoFocus
-                className="bg-zinc-950 hover:bg-zinc-900 focus:bg-zinc-950 border-zinc-800 text-white focus-visible:ring-orange-500 text-base py-5 tracking-wide"
+                className="bg-background border-border text-foreground focus-visible:ring-orange-500 text-base py-5 tracking-wide"
               />
-              <p className="text-xs text-zinc-500">Enter the phone number provided during hospital registration.</p>
+              <p className="text-xs text-muted-foreground">Enter the phone number provided during hospital registration.</p>
             </div>
 
             <Button 
@@ -147,19 +147,19 @@ export default function PatientPortalLogin() {
           </div>
         ) : (
           <div className="space-y-5">
-            <div className="p-3.5 rounded-xl border border-zinc-800 bg-zinc-950/60 text-xs text-zinc-300 flex items-start gap-3">
-              <KeyRound className="w-4 h-4 text-orange-400 shrink-0 mt-0.5" />
+            <div className="p-3.5 rounded-xl border border-border bg-muted/40 text-xs text-foreground flex items-start gap-3">
+              <KeyRound className="w-4 h-4 text-orange-500 shrink-0 mt-0.5" />
               <div>
                 <span>A 6-digit verification code was sent to </span>
-                <span className="font-mono font-bold text-white">{maskPhone(phone)}</span>.
-                <p className="text-zinc-500 mt-0.5">Please check your messages and enter the code below.</p>
+                <span className="font-mono font-bold text-foreground">{maskPhone(phone)}</span>.
+                <p className="text-muted-foreground mt-0.5">Please check your messages and enter the code below.</p>
               </div>
             </div>
 
             {familyMembers.length > 1 && (
               <div className="space-y-2">
-                <label className="text-xs font-semibold text-zinc-400 uppercase tracking-wider flex items-center gap-1.5">
-                  <User className="w-3.5 h-3.5 text-zinc-400" />
+                <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-1.5">
+                  <User className="w-3.5 h-3.5 text-muted-foreground" />
                   Select Patient Profile
                 </label>
                 <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
@@ -170,12 +170,12 @@ export default function PatientPortalLogin() {
                       onClick={() => setSelectedPatientId(m.id)}
                       className={`w-full p-2.5 rounded-xl border text-left text-sm flex items-center justify-between transition-all ${
                         selectedPatientId === m.id
-                          ? "border-orange-500 bg-orange-500/10 text-white"
-                          : "border-zinc-800 bg-zinc-950 text-zinc-300 hover:bg-zinc-800/60"
+                          ? "border-orange-500 bg-orange-500/10 text-orange-600 dark:text-orange-400"
+                          : "border-border bg-muted/40 text-foreground hover:bg-muted"
                       }`}
                     >
                       <span className="font-semibold">{m.fullName}</span>
-                      <span className="text-xs text-zinc-400">{m.ageFallback ? `${m.ageFallback} yrs` : ""} {m.gender || ""}</span>
+                      <span className="text-xs text-muted-foreground">{m.ageFallback ? `${m.ageFallback} yrs` : ""} {m.gender || ""}</span>
                     </button>
                   ))}
                 </div>
@@ -183,7 +183,7 @@ export default function PatientPortalLogin() {
             )}
 
             <div className="space-y-2">
-              <label className="text-sm font-medium text-zinc-300">Enter 6-Digit Code</label>
+              <label className="text-sm font-medium text-foreground">Enter 6-Digit Code</label>
               <Input 
                 type="text"
                 inputMode="numeric"
@@ -193,7 +193,7 @@ export default function PatientPortalLogin() {
                 onChange={e => setOtp(e.target.value.replace(/[^0-9]/g, "").slice(0, 6))}
                 onKeyDown={e => { if (e.key === "Enter") verifyOTP(); }}
                 autoFocus
-                className="bg-zinc-950 hover:bg-zinc-900 focus:bg-zinc-950 border-zinc-800 text-white focus-visible:ring-orange-500 text-center tracking-[0.5em] text-2xl font-mono font-bold py-6"
+                className="bg-background border-border text-foreground focus-visible:ring-orange-500 text-center tracking-[0.5em] text-2xl font-mono font-bold py-6"
                 maxLength={6}
               />
             </div>
@@ -220,20 +220,20 @@ export default function PatientPortalLogin() {
               <button 
                 type="button"
                 onClick={() => setStep(1)} 
-                className="text-zinc-400 hover:text-white flex items-center gap-1 transition-colors"
+                className="text-muted-foreground hover:text-foreground flex items-center gap-1 transition-colors"
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
                 Change phone
               </button>
 
               {resendTimer > 0 ? (
-                <span className="text-zinc-500">Resend SMS in {resendTimer}s</span>
+                <span className="text-muted-foreground">Resend SMS in {resendTimer}s</span>
               ) : (
                 <button
                   type="button"
                   onClick={() => requestOTP(true)}
                   disabled={loading}
-                  className="text-orange-400 hover:text-orange-300 font-medium flex items-center gap-1 transition-colors disabled:opacity-50"
+                  className="text-orange-500 hover:text-orange-400 font-medium flex items-center gap-1 transition-colors disabled:opacity-50"
                 >
                   <RefreshCw className="w-3 h-3" />
                   Resend SMS Code

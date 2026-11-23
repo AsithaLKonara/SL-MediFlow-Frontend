@@ -223,7 +223,6 @@ function FrontdeskOutsourceLabInner() {
             variant="outline"
             size="icon"
             onClick={() => router.push("/frontdesk")}
-            className="border-neutral-800 bg-neutral-900 hover:bg-neutral-800 hover:text-white"
           >
             <ArrowLeft className="w-5 h-5" />
           </Button>

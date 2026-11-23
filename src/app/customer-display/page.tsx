@@ -94,18 +94,18 @@ export default function CustomerDisplayPage() {
       {/* Left Side: Tokens / Announcements */}
       <div className="w-full lg:w-1/2 min-h-[40vh] lg:h-full bg-secondary/10 border-b lg:border-b-0 lg:border-r border-border p-4 lg:p-4 xl:p-8 flex flex-col items-center justify-center relative">
         <div className="absolute top-3 left-3 sm:top-4 sm:left-4 lg:top-4 lg:left-4 xl:top-8 xl:left-8 flex items-center gap-2 sm:gap-3">
-          <div className="w-10 h-10 sm:w-12 sm:h-12 bg-secondary rounded-xl flex items-center justify-center">
-            <BellRing className="w-5 h-5 sm:w-6 sm:h-6 text-primary-foreground" />
+          <div className="w-10 h-10 sm:w-12 sm:h-12 bg-primary/10 rounded-xl flex items-center justify-center">
+            <BellRing className="w-5 h-5 sm:w-6 sm:h-6 text-primary" />
           </div>
-          <h2 className="text-lg sm:text-xl xl:text-2xl font-bold text-secondary">Now Serving</h2>
+          <h2 className="text-lg sm:text-xl xl:text-2xl font-bold text-foreground">Now Serving</h2>
         </div>
 
         <button 
           onClick={toggleFullscreen}
-          className="absolute top-3 right-3 sm:top-4 sm:right-4 lg:top-4 lg:right-4 xl:top-8 xl:right-8 w-10 h-10 sm:w-12 sm:h-12 bg-secondary/20 hover:bg-secondary/40 rounded-xl flex items-center justify-center transition-colors"
+          className="absolute top-3 right-3 sm:top-4 sm:right-4 lg:top-4 lg:right-4 xl:top-8 xl:right-8 w-10 h-10 sm:w-12 sm:h-12 bg-muted hover:bg-muted/80 rounded-xl flex items-center justify-center transition-colors"
           title="Toggle Fullscreen"
         >
-          <Maximize className="w-5 h-5 sm:w-6 sm:h-6 text-secondary" />
+          <Maximize className="w-5 h-5 sm:w-6 sm:h-6 text-foreground" />
         </button>
 
         {calledTokens.length > 0 ? (

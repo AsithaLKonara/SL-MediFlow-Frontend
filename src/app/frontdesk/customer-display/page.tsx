@@ -101,9 +101,9 @@ export default function CustomerDisplayPage() {
   }, [token]);
 
   return (
-    <div className="flex flex-col h-screen w-screen bg-[#f8fafc] text-slate-900 overflow-hidden font-sans">
+    <div className="flex flex-col h-screen w-screen bg-background text-foreground overflow-hidden font-sans">
       {/* Top Header */}
-      <header className="w-full bg-white shadow-sm border-b border-slate-200 py-4 px-8 flex items-center justify-between">
+      <header className="w-full bg-card shadow-sm border-b border-border py-4 px-8 flex items-center justify-between">
         <div className="flex items-center gap-6">
           <div className="relative w-48 h-16">
             <Image 
@@ -114,18 +114,18 @@ export default function CustomerDisplayPage() {
               priority 
             />
           </div>
-          <div className="hidden md:block h-10 border-l border-slate-200 mx-2"></div>
+          <div className="hidden md:block h-10 border-l border-border mx-2"></div>
           <div className="hidden md:flex flex-col">
             <h1 className="text-2xl font-bold tracking-tight text-primary">Outpatient Department</h1>
-            <p className="text-sm text-slate-500 font-medium">Live Consultation Status</p>
+            <p className="text-sm text-muted-foreground font-medium">Live Consultation Status</p>
           </div>
         </div>
         
         <div className="flex flex-col items-end">
-          <div className="text-3xl font-bold text-slate-800 font-mono tracking-tight">
+          <div className="text-3xl font-bold text-foreground font-mono tracking-tight">
             {currentTime.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
           </div>
-          <div className="text-sm font-medium text-slate-500 uppercase tracking-widest">
+          <div className="text-sm font-medium text-muted-foreground uppercase tracking-widest">
             {currentTime.toLocaleDateString(undefined, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
           </div>
         </div>
@@ -133,23 +133,23 @@ export default function CustomerDisplayPage() {
 
       {/* Main Content — fills remaining height, no page scroll */}
       <main className="flex-1 flex flex-col min-h-0 px-8 pb-8 md:px-12 md:pb-12">
-        <div className="flex flex-col flex-1 min-h-0 bg-white rounded-2xl shadow-xl shadow-slate-200/50 border border-slate-200 overflow-hidden">
+        <div className="flex flex-col flex-1 min-h-0 bg-card rounded-2xl shadow-xl border border-border overflow-hidden">
           {/* Scrollable body — auto-scroll target */}
           <div ref={containerRef} className="flex-1 overflow-y-auto scrollbar-hide">
             <Table>
-              <TableHeader className="bg-slate-50/80 sticky top-0 z-10 shadow-sm">
-                <TableRow className="border-b-2 border-slate-200 hover:bg-transparent">
-                  <TableHead className="text-xl py-5 px-8 font-bold text-slate-700 w-[30%]">Doctor</TableHead>
-                  <TableHead className="text-xl py-5 px-6 font-bold text-slate-700 w-[22%] text-center">Designation</TableHead>
-                  <TableHead className="text-xl py-5 px-6 font-bold text-slate-700 w-[13%] text-center">Room</TableHead>
-                  <TableHead className="text-xl py-5 px-6 font-bold text-slate-700 w-[20%] text-center">Status</TableHead>
-                  <TableHead className="text-xl py-5 px-8 font-bold text-slate-700 w-[15%] text-center">Now Serving</TableHead>
+              <TableHeader className="bg-muted/80 sticky top-0 z-10 shadow-sm">
+                <TableRow className="border-b-2 border-border hover:bg-transparent">
+                  <TableHead className="text-xl py-5 px-8 font-bold text-foreground w-[30%]">Doctor</TableHead>
+                  <TableHead className="text-xl py-5 px-6 font-bold text-foreground w-[22%] text-center">Designation</TableHead>
+                  <TableHead className="text-xl py-5 px-6 font-bold text-foreground w-[13%] text-center">Room</TableHead>
+                  <TableHead className="text-xl py-5 px-6 font-bold text-foreground w-[20%] text-center">Status</TableHead>
+                  <TableHead className="text-xl py-5 px-8 font-bold text-foreground w-[15%] text-center">Now Serving</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
               {doctors.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={5} className="text-center py-20 text-slate-400 text-xl font-medium">
+                  <TableCell colSpan={5} className="text-center py-20 text-muted-foreground text-xl font-medium">
                     Waiting for schedule data...
                   </TableCell>
                 </TableRow>
@@ -166,22 +166,22 @@ export default function CustomerDisplayPage() {
                     const displayRoomNumber = activeSession?.room?.roomNumber || activeSession?.roomNumber || doctor.roomNumber;
                     
                     // Status Badge Logic
-                    let badgeColor = "bg-slate-100 text-slate-500 border-slate-200";
+                    let badgeColor = "bg-muted text-muted-foreground border-border";
                     let statusText = "Not Arrived";
                     let ping = false;
 
                     if (isArrived) {
-                      badgeColor = "bg-emerald-50 text-emerald-700 border-emerald-200";
+                      badgeColor = "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800";
                       statusText = "In Clinic";
                       ping = true;
                     } else if (status === 'LEFT') {
-                      badgeColor = "bg-rose-50 text-rose-700 border-rose-200";
+                      badgeColor = "bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800";
                       statusText = "Left Clinic";
                     } else if (status === 'SCHEDULED') {
-                      badgeColor = "bg-blue-50 text-blue-700 border-blue-200";
+                      badgeColor = "bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800";
                       statusText = "Scheduled";
                     } else if (!hasSessions) {
-                      badgeColor = "bg-slate-50 text-slate-400 border-slate-100";
+                      badgeColor = "bg-muted text-muted-foreground border-border";
                       statusText = "No Schedule";
                     }
 
@@ -191,11 +191,11 @@ export default function CustomerDisplayPage() {
                         initial={{ opacity: 0, y: 10 }}
                         animate={{ opacity: 1, y: 0 }}
                         exit={{ opacity: 0 }}
-                        className="border-b border-slate-100 hover:bg-slate-50/50 transition-colors group"
+                        className="border-b border-border hover:bg-muted/50 transition-colors group"
                       >
                         <TableCell className="py-5 px-8">
                           <div className="flex flex-col">
-                            <span className="text-3xl font-black text-slate-900 tracking-tight">
+                            <span className="text-3xl font-black text-foreground tracking-tight">
                               <span className="text-primary font-bold">{doctor.title ? doctor.title + " " : "Dr. "}</span>{doctor.fullName.replace(/^(Dr\.\s*)+/i, '')}
                             </span>
                           </div>
@@ -204,31 +204,31 @@ export default function CustomerDisplayPage() {
                         {/* Designation / Title column */}
                         <TableCell className="py-5 px-6 text-center align-middle">
                           {doctor.specialty ? (
-                            <span className="text-xl font-bold text-slate-700 tracking-tight">
+                            <span className="text-xl font-bold text-foreground tracking-tight">
                               {doctor.specialty}
                             </span>
                           ) : (
-                            <span className="text-slate-300 text-xl font-bold">—</span>
+                            <span className="text-muted-foreground/50 text-xl font-bold">—</span>
                           )}
                         </TableCell>
 
                         {/* Room column */}
                         <TableCell className="py-5 px-6 text-center align-middle">
                           {displayRoomNumber ? (
-                            <span className="text-2xl font-black text-slate-800 tracking-tight">
+                            <span className="text-2xl font-black text-foreground tracking-tight">
                               {/^room\s+/i.test(displayRoomNumber) ? displayRoomNumber : `Room ${displayRoomNumber}`}
                             </span>
                           ) : (
-                            <span className="text-slate-300 text-xl font-bold">—</span>
+                            <span className="text-muted-foreground/50 text-xl font-bold">—</span>
                           )}
                         </TableCell>
                         
                         <TableCell className="py-5 px-6 text-center align-middle">
                           <div className="inline-flex items-center justify-center">
                             <div className={`flex items-center gap-3 font-bold text-xl ${
-                              isArrived ? "text-emerald-600" :
-                              status === 'LEFT' ? "text-rose-600" :
-                              status === 'SCHEDULED' ? "text-blue-600" : "text-slate-400"
+                              isArrived ? "text-emerald-600 dark:text-emerald-400" :
+                              status === 'LEFT' ? "text-rose-600 dark:text-rose-400" :
+                              status === 'SCHEDULED' ? "text-blue-600 dark:text-blue-400" : "text-muted-foreground"
                             }`}>
                               {ping && (
                                 <span className="relative flex h-3 w-3">
@@ -248,7 +248,7 @@ export default function CustomerDisplayPage() {
                                 {String(doctor.currentlyServing).padStart(2, '0')}
                               </div>
                             ) : (
-                              <div className="text-2xl font-bold text-slate-300 text-center">
+                              <div className="text-2xl font-bold text-muted-foreground/50 text-center">
                                 --
                               </div>
                             )}
@@ -267,7 +267,7 @@ export default function CustomerDisplayPage() {
 
       <button 
         onClick={toggleFullScreen}
-        className="fixed bottom-4 right-4 p-3 bg-slate-200/50 hover:bg-slate-300/50 text-slate-500 rounded-full transition-colors opacity-50 hover:opacity-100"
+        className="fixed bottom-4 right-4 p-3 bg-muted/80 hover:bg-muted text-muted-foreground hover:text-foreground rounded-full transition-colors opacity-70 hover:opacity-100"
         title="Toggle Fullscreen"
       >
         <Maximize className="w-5 h-5" />
