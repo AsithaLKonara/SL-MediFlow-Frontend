@@ -37,6 +37,7 @@ export default function DoctorOverview() {
   const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
   const [isSessionModalOpen, setIsSessionModalOpen] = useState(false);
   const [currentColomboTime, setCurrentColomboTime] = useState("");
+  const [publishedReportsCount, setPublishedReportsCount] = useState<number>(0);
   const [earnings, setEarnings] = useState<{
     todayDoctorShare: number;
     todayRevenue: number;
@@ -171,16 +172,24 @@ export default function DoctorOverview() {
       .catch((err) => console.error("Error loading doctor sessions:", err));
   }, [user, token]);
 
-  // Load tokens strictly filtered by active session
+  // Load tokens strictly filtered by active session and lab metrics
   useEffect(() => {
     if (!user) return;
     
     const sessionQuery = activeSessionId && activeSessionId !== "ALL" ? `&sessionId=${activeSessionId}` : "";
-    fetch(`${process.env.NEXT_PUBLIC_API_URL}/tokens/queue?doctorId=${user.id}${sessionQuery}`, {
-      headers: { Authorization: `Bearer ${token}` }
-    })
-      .then((r) => r.json())
-      .then((res: any) => { 
+    
+    Promise.all([
+      fetch(`${process.env.NEXT_PUBLIC_API_URL}/tokens/queue?doctorId=${user.id}${sessionQuery}`, {
+        headers: { Authorization: `Bearer ${token}` }
+      }).then(r => r.json()).catch(() => []),
+      fetch(`${process.env.NEXT_PUBLIC_API_URL}/lab/requests?doctorId=${user.id}`, {
+        headers: { Authorization: `Bearer ${token}` }
+      }).then(r => r.json()).catch(() => []),
+      fetch(`${process.env.NEXT_PUBLIC_API_URL}/lab/reports?doctorId=${user.id}`, {
+        headers: { Authorization: `Bearer ${token}` }
+      }).then(r => r.json()).catch(() => [])
+    ])
+      .then(([res, pendingLabData, completedReportsData]) => { 
         const tokens: any[] = Array.isArray(res) ? res : (res.data || []);
         const todayColombo = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Colombo' });
         
@@ -209,9 +218,13 @@ export default function DoctorOverview() {
               status: t.status
             };
           });
+
+        const pendingLabCount = Array.isArray(pendingLabData) ? pendingLabData.length : 0;
+        const completedCount = Array.isArray(completedReportsData) ? completedReportsData.length : 0;
+        setPublishedReportsCount(completedCount);
           
         setMetrics({
-          doctorName: user.fullName,
+          doctorName: user?.fullName || "Doctor",
           specialty: "General",
           patientsToday: todayTokens.length,
           completedConsultations: todayTokens.filter(t => {
@@ -220,7 +233,7 @@ export default function DoctorOverview() {
           }).length,
           pendingQueue: upcoming.length,
           pendingPrescriptions: 0,
-          pendingLabRequests: 0,
+          pendingLabRequests: pendingLabCount,
           upcomingPatients: upcoming
         });
         setLoading(false); 
@@ -459,7 +472,7 @@ export default function DoctorOverview() {
               <div>
                 <h3 className="text-xl font-bold text-foreground">Lab Results</h3>
                 <p className="text-sm text-muted-foreground mt-1">
-                  {metrics.pendingLabRequests} pending results
+                  {publishedReportsCount} published &bull; {metrics?.pendingLabRequests || 0} pending
                 </p>
               </div>
             </CardContent>
