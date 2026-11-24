@@ -320,7 +320,8 @@ export function FrontdeskRxEditModal({
   
   const selectedPharmacyItems = hospitalItems.filter(i => selectedHospitalIds.has(i.id));
   const pharmacySubtotal = selectedPharmacyItems.reduce((sum, item) => {
-    const bottlePrice = item.unitPrice ?? item.medicine?.stockBatches?.[0]?.unitPrice ?? 0;
+    const activeBatches = (item.medicine?.stockBatches || []).filter((b: any) => (b.currentQuantity ?? 1) > 0);
+    const bottlePrice = item.unitPrice ?? (activeBatches.length > 0 ? activeBatches[0].unitPrice : (item.medicine?.stockBatches?.[0]?.unitPrice ?? (item.medicine as any)?.retailPrice ?? 0));
     const doseQty = item.dispenseQty || calculateDispenseQuantity(item) || 1;
     const packSize = item.medicine?.packSize ?? 1;
     const isSyrup = isSyrupMedication({
@@ -346,7 +347,8 @@ export function FrontdeskRxEditModal({
     const selectedItems = hospitalItems.filter(i => selectedHospitalIds.has(i.id));
 
     const cartItems: CartItem[] = selectedItems.map(item => {
-      const bottlePrice = item.unitPrice ?? item.medicine?.stockBatches?.[0]?.unitPrice ?? 0;
+      const activeBatches = (item.medicine?.stockBatches || []).filter((b: any) => (b.currentQuantity ?? 1) > 0);
+    const bottlePrice = item.unitPrice ?? (activeBatches.length > 0 ? activeBatches[0].unitPrice : (item.medicine?.stockBatches?.[0]?.unitPrice ?? (item.medicine as any)?.retailPrice ?? 0));
       const doseQty = item.dispenseQty || calculateDispenseQuantity(item) || 1;
       const packSize = item.medicine?.packSize ?? 1;
       const isSyrup = isSyrupMedication({
@@ -947,7 +949,8 @@ export function FrontdeskRxEditModal({
                   const isChecked = selectedHospitalIds.has(item.id);
                   const doseQty = item.dispenseQty || calculateDispenseQuantity(item) || 1;
                   const packSize = item.medicine?.packSize ?? 1;
-                  const bottlePrice = item.unitPrice ?? item.medicine?.stockBatches?.[0]?.unitPrice ?? 0;
+                  const activeBatches = (item.medicine?.stockBatches || []).filter((b: any) => (b.currentQuantity ?? 1) > 0);
+    const bottlePrice = item.unitPrice ?? (activeBatches.length > 0 ? activeBatches[0].unitPrice : (item.medicine?.stockBatches?.[0]?.unitPrice ?? (item.medicine as any)?.retailPrice ?? 0));
                   const isSyrup = isSyrupMedication({
                     form: item.medicine?.form,
                     unit: item.medicine?.unit,

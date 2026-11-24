@@ -1,0 +1,67 @@
+import assert from "node:assert/strict";
+import {
+  isSyrupMedication,
+  getSyrupPerMlPrice,
+  calculateSyrupLineItem,
+  calculateStockUnits,
+  calculateDispenseQuantity
+} from "./prescriptionUtils.js";
+
+console.log("=== Running Frontend Prescription & Syrup Calculation Unit Tests ===\n");
+
+// 1. isSyrupMedication detection
+console.log("Test 1: isSyrupMedication detection rules");
+assert.equal(isSyrupMedication({ form: "Syrup" }), true, "Form 'Syrup' must be recognized");
+assert.equal(isSyrupMedication({ form: "syrup" }), true, "Lowercase 'syrup' must be recognized");
+assert.equal(isSyrupMedication({ form: "Suspension" }), true, "Form 'Suspension' must be recognized");
+assert.equal(isSyrupMedication({ form: "Liquid" }), true, "Form 'Liquid' must be recognized");
+assert.equal(isSyrupMedication({ doseUnit: "ml" }), true, "Dose unit 'ml' must be recognized");
+assert.equal(isSyrupMedication({ doseUnit: "ML" }), true, "Dose unit 'ML' must be recognized");
+assert.equal(isSyrupMedication({ unit: "Bottle", packSize: 60 }), true, "Bottle with packSize > 1 recognized as syrup");
+assert.equal(isSyrupMedication({ form: "Tablet", unit: "Tablet", packSize: 1 }), false, "Tablet must not be recognized as syrup");
+assert.equal(isSyrupMedication({ unit: "Bottle", packSize: 1 }), false, "Bottle with packSize=1 is not syrup");
+console.log("✔ PASS: isSyrupMedication detection rules.\n");
+
+// 2. getSyrupPerMlPrice calculation
+console.log("Test 2: getSyrupPerMlPrice calculation");
+assert.equal(getSyrupPerMlPrice(300, 60), 5.0, "300 / 60 = 5.00 LKR/ml");
+assert.equal(getSyrupPerMlPrice(450, 100), 4.5, "450 / 100 = 4.50 LKR/ml");
+assert.equal(getSyrupPerMlPrice(600, 120), 5.0, "600 / 120 = 5.00 LKR/ml");
+assert.equal(getSyrupPerMlPrice(300, 0), 0, "Zero packSize returns 0");
+assert.equal(getSyrupPerMlPrice(300, -5), 0, "Negative packSize returns 0");
+console.log("✔ PASS: getSyrupPerMlPrice calculation.\n");
+
+// 3. calculateSyrupLineItem proportional totals
+console.log("Test 3: calculateSyrupLineItem proportional totals");
+const line1 = calculateSyrupLineItem(15, 300, 60);
+assert.equal(line1.volumeMl, 15);
+assert.equal(line1.pricePerMl, 5.0);
+assert.equal(line1.lineTotal, 75.0, "15 ml @ 5.00 = 75.00 LKR");
+assert.equal(line1.qtyLabel, "15 ml");
+assert.equal(line1.unitPriceLabel, "LKR 5.00 / ml");
+
+const line2 = calculateSyrupLineItem(75, 300, 60);
+assert.equal(line2.lineTotal, 375.0, "75 ml @ 5.00 = 375.00 LKR");
+
+const line3 = calculateSyrupLineItem(100, 600, 100);
+assert.equal(line3.lineTotal, 600.0, "100 ml of 100ml bottle @ 600 = 600.00 LKR");
+console.log("✔ PASS: calculateSyrupLineItem proportional totals.\n");
+
+// 4. calculateStockUnits returns exact ml for syrup and stock units for solids
+console.log("Test 4: calculateStockUnits volume vs discrete units");
+assert.equal(calculateStockUnits(25, 60, "Bottle", "Syrup"), 25, "Syrup must return exact 25 ml without ceiling to bottle");
+assert.equal(calculateStockUnits(75, 60, "Bottle", "Syrup"), 75, "Syrup must return exact 75 ml");
+assert.equal(calculateStockUnits(14, 1, "Tablet", "Tablet"), 14, "Tablet must return 14 tablets");
+assert.equal(calculateStockUnits(30, 30, "Tube", "Cream"), 1, "30g cream with 30g packSize returns 1 tube");
+console.log("✔ PASS: calculateStockUnits volume vs discrete units.\n");
+
+// 5. calculateDispenseQuantity clinical rules
+console.log("Test 5: calculateDispenseQuantity clinical rules");
+assert.equal(calculateDispenseQuantity({ frequency: "STAT", dosageAmount: "5" }), 5, "STAT 5 ml is 5");
+assert.equal(calculateDispenseQuantity({ frequency: "TDS", dosageAmount: "5", duration: "5 days" }), 75, "5ml TDS for 5 days = 75 ml");
+assert.equal(calculateDispenseQuantity({ frequency: "BD", dosageAmount: "2.5", duration: "7 days" }), 35, "2.5ml BD for 7 days = 35 ml");
+assert.equal(calculateDispenseQuantity({ frequency: "OD", dosageAmount: "10", duration: "10 days", quantity: 50 }), 50, "Explicit quantity 50 overrides auto-calc 100");
+console.log("✔ PASS: calculateDispenseQuantity clinical rules.\n");
+
+console.log("🎉 ALL FRONTEND PRESCRIPTION & SYRUP UNIT TESTS PASSED!\n");
+process.exit(0);

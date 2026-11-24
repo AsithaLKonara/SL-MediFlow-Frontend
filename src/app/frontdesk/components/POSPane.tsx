@@ -32,6 +32,10 @@ interface Medicine {
   id: string;
   name: string;
   barcode: string;
+  unit?: string;
+  form?: string;
+  packSize?: number;
+  retailPrice?: number;
   stockBatches?: { unitPrice: number; currentQuantity?: number }[];
 }
 
@@ -524,7 +528,22 @@ export function POSPane() {
   ]); // Removed updateState from dependency to prevent loop
 
   const handleQtyChange = (id: string, qty: number) => {
-    setCart(prev => prev.map(item => item.id === id ? { ...item, qty: Math.max(1, qty) } : item));
+    const clamped = Math.max(1, qty);
+    setCart(prev => prev.map(item => {
+      if (item.id !== id) return item;
+      if (item.isSyrup) {
+        const pricePerMl = item.syrupPricePerMl ?? (item.packSize && item.packSize > 1 ? Number((item.price / item.packSize).toFixed(2)) : item.price);
+        const lineTotal = Number((clamped * pricePerMl).toFixed(2));
+        return {
+          ...item,
+          qty: clamped,
+          syrupVolumeMl: clamped,
+          syrupPricePerMl: pricePerMl,
+          syrupLineTotal: lineTotal
+        };
+      }
+      return { ...item, qty: clamped };
+    }));
   };
 
   const handleRemove = (id: string) => {
@@ -614,17 +633,47 @@ export function POSPane() {
   };
 
   const addToCart = (med: Medicine) => {
+    const activeBatches = (med.stockBatches || []).filter((b: any) => (b.currentQuantity ?? 1) > 0);
+    const bottlePrice = activeBatches.length > 0 
+      ? activeBatches[0].unitPrice 
+      : (med.stockBatches && med.stockBatches.length > 0 ? med.stockBatches[0].unitPrice : (med.retailPrice ?? (med as any).price ?? 0));
+    const packSize = med.packSize ?? 1;
+    const syrup = isSyrupMedication({ form: med.form, unit: med.unit, packSize });
+    const syrupLine = syrup && packSize > 1 ? calculateSyrupLineItem(packSize, bottlePrice, packSize) : null;
+
     setCart(prev => {
       const exists = prev.find(i => i.id === med.id);
       if (exists) {
-        return prev.map(i => i.id === med.id ? { ...i, qty: i.qty + 1 } : i);
+        return prev.map(i => {
+          if (i.id !== med.id) return i;
+          const step = i.isSyrup && i.packSize && i.packSize > 1 ? i.packSize : 1;
+          const nextQty = i.qty + step;
+          if (i.isSyrup) {
+            const pricePerMl = i.syrupPricePerMl ?? (i.packSize && i.packSize > 1 ? Number((i.price / i.packSize).toFixed(2)) : i.price);
+            return {
+              ...i,
+              qty: nextQty,
+              syrupVolumeMl: nextQty,
+              syrupPricePerMl: pricePerMl,
+              syrupLineTotal: Number((nextQty * pricePerMl).toFixed(2))
+            };
+          }
+          return { ...i, qty: nextQty };
+        });
       }
       
-      const price = med.stockBatches && med.stockBatches.length > 0 
-        ? med.stockBatches[med.stockBatches.length - 1].unitPrice 
-        : 0;
-        
-      return [...prev, { id: med.id, name: med.name, qty: 1, price }];
+      return [...prev, {
+        id: med.id,
+        name: med.name,
+        qty: syrup && syrupLine ? packSize : 1,
+        price: syrup && syrupLine ? syrupLine.pricePerMl : bottlePrice,
+        unit: med.unit,
+        packSize,
+        isSyrup: syrup,
+        syrupVolumeMl: syrup && syrupLine ? packSize : undefined,
+        syrupPricePerMl: syrup && syrupLine ? syrupLine.pricePerMl : undefined,
+        syrupLineTotal: syrup && syrupLine ? syrupLine.lineTotal : undefined,
+      }];
     });
     setSearchInput("");
     setActiveDrugSearch(false);
@@ -667,7 +716,10 @@ export function POSPane() {
               const doseQty = item.dispenseQty || calculateDispenseQuantity(item);
               const stockQty = calculateStockUnits(doseQty, item.medicine?.packSize ?? 1, item.medicine?.unit);
               const finalQty = item.dispenseQty != null && Number(item.dispenseQty) >= 1 ? Number(item.dispenseQty) : stockQty;
-              const bottlePrice = item.medicine.stockBatches?.[0]?.unitPrice ?? item.medicine.retailPrice ?? 0;
+              const activeBatches = (item.medicine.stockBatches || []).filter((b: any) => (b.currentQuantity ?? 1) > 0);
+              const bottlePrice = activeBatches.length > 0
+                ? activeBatches[0].unitPrice
+                : (item.medicine.stockBatches?.[0]?.unitPrice ?? item.medicine.retailPrice ?? 0);
               const packSize = item.medicine.packSize ?? 1;
               const syrup = isSyrupMedication({ form: item.medicine.form, doseUnit: item.doseUnit, unit: item.medicine.unit, packSize });
               // For syrups: finalQty is in ml (dose units), not bottles
@@ -770,7 +822,10 @@ export function POSPane() {
                   const doseQty = item.dispenseQty || calculateDispenseQuantity(item);
                   const stockQty = calculateStockUnits(doseQty, item.medicine?.packSize ?? 1, item.medicine?.unit);
                   const finalQty = item.dispenseQty != null && Number(item.dispenseQty) >= 1 ? Number(item.dispenseQty) : stockQty;
-                  const bottlePrice = item.medicine.stockBatches?.[0]?.unitPrice ?? item.medicine.retailPrice ?? 0;
+                  const activeBatches = (item.medicine.stockBatches || []).filter((b: any) => (b.currentQuantity ?? 1) > 0);
+              const bottlePrice = activeBatches.length > 0
+                ? activeBatches[0].unitPrice
+                : (item.medicine.stockBatches?.[0]?.unitPrice ?? item.medicine.retailPrice ?? 0);
                   const packSize = item.medicine.packSize ?? 1;
                   const syrup = isSyrupMedication({ form: item.medicine.form, doseUnit: item.doseUnit, unit: item.medicine.unit, packSize });
                   const volumeMl = syrup ? doseQty : 0;

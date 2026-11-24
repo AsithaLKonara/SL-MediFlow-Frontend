@@ -647,7 +647,7 @@ export default function PharmacistPrescriptionPage() {
                                 <div className="text-[10px] text-muted-foreground">{med.genericName || "Standard Formulation"}</div>
                               </div>
                               <div className="text-right">
-                                <span className="font-bold text-primary">LKR {med.stockBatches?.[0]?.unitPrice || med.price || 0}</span>
+                                <span className="font-bold text-primary">LKR {med.stockBatches?.find((b: any) => (b.currentQuantity ?? 0) > 0)?.unitPrice || med.stockBatches?.[0]?.unitPrice || med.retailPrice || med.price || 0}</span>
                                 <div className="text-[10px] text-muted-foreground">In Stock: {totalStock}</div>
                               </div>
                             </div>

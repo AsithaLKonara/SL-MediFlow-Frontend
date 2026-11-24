@@ -211,7 +211,8 @@ export default function SuperAdminInventoryPage() {
           const stock = med.stockBatches?.reduce((sum: number, b: any) => sum + b.currentQuantity, 0) || 0;
           const status = stock === 0 ? "OUT_OF_STOCK" : stock <= med.reorderLevel ? "LOW_STOCK" : "IN_STOCK";
           const earliestExpiry = med.stockBatches?.length > 0 ? med.stockBatches[0].expiryDate : new Date().toISOString();
-          const latestPrice = med.stockBatches?.length > 0 ? med.stockBatches[med.stockBatches.length - 1].unitPrice : 0;
+          const activeBatch = med.stockBatches?.find((b: any) => (b.currentQuantity ?? 0) > 0);
+          const latestPrice = activeBatch ? activeBatch.unitPrice : (med.stockBatches?.length > 0 ? med.stockBatches[med.stockBatches.length - 1].unitPrice : (med.retailPrice || 0));
           
           return {
             id: med.id,

@@ -26,7 +26,7 @@ import { io, Socket } from "socket.io-client";
 import { useAuth } from "@/components/providers/AuthProvider";
 import { useBarcodeScanner } from "@/hooks/useBarcodeScanner";
 import { sortDoctorsWithOpdFirst, isOpdDoctor } from "@/lib/doctor-utils";
-import { calculateDispenseQuantity, calculateStockUnits, formatDispenseLabel } from "@/lib/prescriptionUtils";
+import { calculateDispenseQuantity, calculateStockUnits, formatDispenseLabel, isSyrupMedication, calculateSyrupLineItem } from "@/lib/prescriptionUtils";
 import { useDoctors, useLabCatalog, useExtraServices } from "@/hooks/useMasterData";
 import { parseClientAge, formatAgeDisplay, formatAgePill } from "@/lib/patientAgeUtils";
 
@@ -54,6 +54,7 @@ interface PrescriptionItem {
   medicineId: string | null;
   drugName: string;
   dosage?: string;
+  doseUnit?: string;
   frequency?: string;
   duration?: string;
   instructions?: string;
@@ -62,6 +63,7 @@ interface PrescriptionItem {
     id: string;
     name: string;
     unit?: string;
+    form?: string;
     packSize?: number;
     retailPrice?: number | null;
     stockBatches?: { unitPrice: number; currentQuantity?: number }[];
@@ -630,19 +632,34 @@ export function TokenPane() {
       .filter((item) => item.medicineId && item.medicine)
       .map((item) => {
         const doseQty = item.dispenseQty || calculateDispenseQuantity(item);
-        const stockQty = calculateStockUnits(doseQty, item.medicine?.packSize ?? 1, item.medicine?.unit);
+        const packSize = item.medicine?.packSize ?? 1;
+        const stockQty = calculateStockUnits(doseQty, packSize, item.medicine?.unit);
         const finalQty = item.dispenseQty != null && Number(item.dispenseQty) >= 1 ? Number(item.dispenseQty) : stockQty;
+        const activeBatches = (item.medicine!.stockBatches || []).filter((b: any) => (b.currentQuantity ?? 1) > 0);
+        const bottlePrice = activeBatches.length > 0
+          ? activeBatches[0].unitPrice
+          : (item.medicine!.stockBatches?.[0]?.unitPrice ?? item.medicine!.retailPrice ?? 0);
+        const syrup = isSyrupMedication({ form: item.medicine?.form, doseUnit: item.doseUnit, unit: item.medicine?.unit, packSize });
+        const volumeMl = syrup ? doseQty : 0;
+        const syrupLine = syrup && packSize > 1
+          ? calculateSyrupLineItem(volumeMl, bottlePrice, packSize)
+          : null;
+
         return {
           id: item.medicine!.id,
           name: item.medicine!.name,
-          qty: finalQty,
-          price: item.medicine!.stockBatches?.[0]?.unitPrice ?? item.medicine!.retailPrice ?? 0,
+          qty: syrup ? volumeMl : finalQty,
+          price: syrup && syrupLine ? syrupLine.pricePerMl : bottlePrice,
           dosage: item.dosage,
           frequency: item.frequency,
           duration: item.duration,
           instructions: item.instructions,
           unit: item.medicine?.unit,
-          packSize: item.medicine?.packSize
+          packSize,
+          isSyrup: syrup,
+          syrupVolumeMl: syrup ? volumeMl : undefined,
+          syrupPricePerMl: syrup && syrupLine ? syrupLine.pricePerMl : undefined,
+          syrupLineTotal: syrup && syrupLine ? syrupLine.lineTotal : undefined,
         };
       });
 
