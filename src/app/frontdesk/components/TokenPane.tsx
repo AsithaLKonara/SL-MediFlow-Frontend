@@ -760,7 +760,7 @@ export function TokenPane() {
             status: rxFromApi.status || "PENDING",
             items: (rxFromApi.items || []).map((i: any) => {
               const doseQty = i.dispenseQty || calculateDispenseQuantity(i);
-              const stockQty = calculateStockUnits(doseQty, i.medicine?.packSize ?? 1, i.medicine?.unit);
+              const stockQty = calculateStockUnits(doseQty, i.medicine?.packSize ?? 1, i.medicine?.unit, i.medicine?.form, i.doseUnit);
               const finalQty = i.dispenseQty != null && Number(i.dispenseQty) >= 1 ? Number(i.dispenseQty) : stockQty;
               return {
                 id: i.id,
@@ -822,7 +822,7 @@ export function TokenPane() {
             status: barcodeData.status || "PENDING",
             items: (barcodeData.items || []).map((i: any) => {
               const doseQty = i.dispenseQty || calculateDispenseQuantity(i);
-              const stockQty = calculateStockUnits(doseQty, i.medicine?.packSize ?? 1, i.medicine?.unit);
+              const stockQty = calculateStockUnits(doseQty, i.medicine?.packSize ?? 1, i.medicine?.unit, i.medicine?.form, i.doseUnit);
               const finalQty = i.dispenseQty != null && Number(i.dispenseQty) >= 1 ? Number(i.dispenseQty) : stockQty;
               return {
                 id: i.id,
@@ -916,7 +916,14 @@ export function TokenPane() {
             date={new Date(selectedRxForPrint.createdAt).toLocaleDateString()}
             medicines={selectedRxForPrint.items.map(item => {
               const doseQty = item.dispenseQty || calculateDispenseQuantity(item);
-              const stockQty = calculateStockUnits(doseQty, item.medicine?.packSize ?? 1, item.medicine?.unit);
+              const packSize = item.medicine?.packSize ?? 1;
+              const isSyrup = isSyrupMedication({
+                form: item.medicine?.form,
+                unit: item.medicine?.unit,
+                doseUnit: item.doseUnit,
+                packSize
+              });
+              const stockQty = calculateStockUnits(doseQty, packSize, item.medicine?.unit, item.medicine?.form, item.doseUnit);
               const finalQty = item.dispenseQty != null && Number(item.dispenseQty) >= 1 ? Number(item.dispenseQty) : stockQty;
               return {
                 name: item.drugName || item.medicine?.name || "Medication",
@@ -925,7 +932,7 @@ export function TokenPane() {
                 duration: item.duration,
                 instructions: item.instructions,
                 dispenseQty: finalQty,
-                unit: item.medicine?.unit
+                unit: isSyrup ? "ml" : item.medicine?.unit
               };
             })}
           />

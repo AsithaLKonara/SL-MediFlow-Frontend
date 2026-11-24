@@ -532,7 +532,7 @@ export function POSPane() {
     setCart(prev => prev.map(item => {
       if (item.id !== id) return item;
       if (item.isSyrup) {
-        const pricePerMl = item.syrupPricePerMl ?? (item.packSize && item.packSize > 1 ? Number((item.price / item.packSize).toFixed(2)) : item.price);
+        const pricePerMl = item.syrupPricePerMl ?? item.price;
         const lineTotal = Number((clamped * pricePerMl).toFixed(2));
         return {
           ...item,
@@ -1064,7 +1064,7 @@ export function POSPane() {
                     <div className="text-xs text-muted-foreground">{m.barcode ? `Barcode: ${m.barcode}` : 'No barcode'}</div>
                   </div>
                   <div className="text-right">
-                    <div className="font-bold text-primary">LKR {m.stockBatches?.[0]?.unitPrice || 0}</div>
+                    <div className="font-bold text-primary">LKR {m.stockBatches?.find((b: any) => (b.currentQuantity ?? 0) > 0)?.unitPrice || m.stockBatches?.[0]?.unitPrice || m.retailPrice || 0}</div>
                     <div className="text-xs text-muted-foreground">Stock: {m.stockBatches?.reduce((sum: number, b: { currentQuantity?: number }) => sum + (b.currentQuantity || 0), 0) || 0}</div>
                   </div>
                 </button>
@@ -1787,8 +1787,8 @@ export function POSPane() {
                       qty: item.isSyrup && item.syrupVolumeMl ? item.syrupVolumeMl : item.qty,
                       price: item.isSyrup && item.syrupPricePerMl != null ? item.syrupPricePerMl : item.price,
                       total: item.isSyrup && item.syrupLineTotal != null ? item.syrupLineTotal : item.qty * item.price,
-                      department: "PHARMACY",
-                      isMedicine: true
+                      department: item.department || "PHARMACY",
+                      isMedicine: !item.department || item.department === "PHARMACY"
                     }));
 
                     let tokenResultTokens: any[] = [];
@@ -2086,7 +2086,10 @@ export function POSPane() {
                               price: i.price,
                               qty: i.qty,
                               department: i.department || "PHARMACY",
-                              isMedicine: !i.department || i.department === "PHARMACY"
+                              isMedicine: !i.department || i.department === "PHARMACY",
+                              isSyrup: i.isSyrup,
+                              syrupVolumeMl: i.syrupVolumeMl,
+                              packSize: i.packSize
                             }))
                           })
                         });
@@ -2149,9 +2152,23 @@ export function POSPane() {
                           
                           if (res.ok) {
                             const responseData = await res.json();
-                            receiptId = responseData.invoiceId || responseData.id || receiptId;
+                            receiptId = responseData.invoiceId || responseData.invoice?.id || responseData.id || receiptId;
                             if (responseData.invoice?.id) {
                               createdInvoiceId = responseData.invoice.id;
+                            }
+                            if (responseData.invoice?.lineItems) {
+                              responseData.invoice.lineItems.forEach((li: any) => {
+                                if (!combinedItems.some(ci => ci.name === li.description)) {
+                                  combinedItems.push({
+                                    name: li.description,
+                                    qty: li.quantity,
+                                    price: li.unitPrice,
+                                    total: li.total,
+                                    department: li.department,
+                                    isMedicine: li.department === "PHARMACY"
+                                  });
+                                }
+                              });
                             }
                           } else {
                             const err = await res.json();
@@ -2180,7 +2197,21 @@ export function POSPane() {
                         
                         if (res.ok) {
                           const responseData = await res.json();
-                          receiptId = pendingAppointmentPayload?.bookingReference || pendingTokenPayload?.refNo || createdInvoiceId || responseData.invoiceId || responseData.id || receiptId;
+                          receiptId = pendingAppointmentPayload?.bookingReference || pendingTokenPayload?.refNo || createdInvoiceId || responseData.invoiceId || responseData.invoice?.id || responseData.id || receiptId;
+                          if (responseData.invoice?.lineItems) {
+                            responseData.invoice.lineItems.forEach((li: any) => {
+                              if (!combinedItems.some(ci => ci.name === li.description)) {
+                                combinedItems.push({
+                                  name: li.description,
+                                  qty: li.quantity,
+                                  price: li.unitPrice,
+                                  total: li.total,
+                                  department: li.department,
+                                  isMedicine: li.department === "PHARMACY"
+                                });
+                              }
+                            });
+                          }
                         } else {
                           const err = await res.json();
                           toast.error(err.error || "Pharmacy payment failed");

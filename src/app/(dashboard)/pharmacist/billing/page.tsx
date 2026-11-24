@@ -9,7 +9,7 @@ import { toast } from "sonner";
 import { Search, Plus, Minus, Trash2, CreditCard, SendToBack, Printer, ShoppingCart } from "lucide-react";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useBarcodeScanner } from "@/hooks/useBarcodeScanner";
-import { calculateDispenseQuantity, calculateStockUnits } from "@/lib/prescriptionUtils";
+import { calculateDispenseQuantity, calculateStockUnits, isSyrupMedication, getSyrupPerMlPrice, calculateSyrupLineItem } from "@/lib/prescriptionUtils";
 
 interface InventoryItem {
   id: string;
@@ -67,9 +67,11 @@ export default function PharmacistPOSPage() {
         const meds = data.data || data;
         const mapped = (Array.isArray(meds) ? meds : []).map((med: any) => {
           const stock = med.stockBatches?.reduce((sum: number, b: any) => sum + b.currentQuantity, 0) || 0;
-          const unitPrice = med.stockBatches?.length > 0 
-            ? med.stockBatches[med.stockBatches.length - 1].unitPrice 
-            : (med.retailPrice || 0);
+          const activeBatch = med.stockBatches?.find((b: any) => (b.currentQuantity ?? 0) > 0);
+          const bottlePrice = activeBatch ? activeBatch.unitPrice : (med.stockBatches?.[0]?.unitPrice ?? (med.retailPrice || 0));
+          const packSize = med.packSize ?? 1;
+          const isSyrup = isSyrupMedication({ form: med.form, unit: med.unit, packSize });
+          const unitPrice = isSyrup && packSize > 1 ? getSyrupPerMlPrice(bottlePrice, packSize) : bottlePrice;
           return {
             id: med.id,
             name: med.name,
@@ -156,23 +158,31 @@ export default function PharmacistPOSPage() {
            let count = 0;
            for (const item of rx.items) {
              if (item.medicineId && item.medicine) {
-               const price = item.medicine.stockBatches?.[0]?.unitPrice ?? (item.medicine.retailPrice || 0);
+               const activeBatch = item.medicine.stockBatches?.find((b: any) => (b.currentQuantity ?? 0) > 0);
+               const bottlePrice = (item.unitPrice && item.unitPrice > 0)
+                 ? item.unitPrice
+                 : (activeBatch ? activeBatch.unitPrice : (item.medicine.stockBatches?.[0]?.unitPrice ?? (item.medicine.retailPrice || 0)));
+               const packSize = item.medicine.packSize ?? 1;
+               const isSyrup = isSyrupMedication({ form: item.medicine.form, unit: item.medicine.unit, doseUnit: item.doseUnit, packSize });
                const doseQty = calculateDispenseQuantity(item);
-               const qty = item.dispenseQty && Number(item.dispenseQty) > 0
-                 ? Number(item.dispenseQty)
-                 : calculateStockUnits(doseQty, item.medicine.packSize ?? 1, item.medicine.unit);
+               const volumeMl = isSyrup ? (item.dispenseQty != null && Number(item.dispenseQty) >= 1 ? Number(item.dispenseQty) : doseQty) : 0;
+               const syrupLine = isSyrup && packSize > 1 ? calculateSyrupLineItem(volumeMl, bottlePrice, packSize) : null;
+               const stockQty = calculateStockUnits(doseQty, packSize, item.medicine.unit, item.medicine.form, item.doseUnit);
+               const finalQty = isSyrup ? volumeMl : (item.dispenseQty && Number(item.dispenseQty) > 0 ? Number(item.dispenseQty) : stockQty);
+               const effectivePrice = isSyrup && syrupLine ? syrupLine.pricePerMl : bottlePrice;
+
                addToCart({
                  id: item.medicine.id,
                  name: item.medicine.name,
                  form: item.medicine.form || null,
                  strength: item.strength || item.medicine.strength || null,
-                 unit: item.medicine.unit || "Tablet",
-                 unitPrice: price,
+                 unit: isSyrup ? "ml" : (item.medicine.unit || "Tablet"),
+                 unitPrice: effectivePrice,
                  stock: item.medicine.stockBatches?.reduce((s: number, b: any) => s + (b.currentQuantity || 0), 0) ?? 0,
                  category: item.medicine.category,
                  itemType: item.medicine.itemType || "MEDICINE",
                  barcode: item.medicine.barcode || "",
-               }, qty);
+               }, finalQty);
                count++;
              }
            }
@@ -196,23 +206,31 @@ export default function PharmacistPOSPage() {
           for (const rx of prescriptions) {
             for (const item of rx.items || []) {
               if (item.medicineId && item.medicine) {
-                const price = item.medicine.stockBatches?.[0]?.unitPrice ?? (item.medicine.retailPrice || 0);
+                const activeBatch = item.medicine.stockBatches?.find((b: any) => (b.currentQuantity ?? 0) > 0);
+                const bottlePrice = (item.unitPrice && item.unitPrice > 0)
+                  ? item.unitPrice
+                  : (activeBatch ? activeBatch.unitPrice : (item.medicine.stockBatches?.[0]?.unitPrice ?? (item.medicine.retailPrice || 0)));
+                const packSize = item.medicine.packSize ?? 1;
+                const isSyrup = isSyrupMedication({ form: item.medicine.form, unit: item.medicine.unit, doseUnit: item.doseUnit, packSize });
                 const doseQty = calculateDispenseQuantity(item);
-                const qty = item.dispenseQty && Number(item.dispenseQty) > 0
-                  ? Number(item.dispenseQty)
-                  : calculateStockUnits(doseQty, item.medicine.packSize ?? 1, item.medicine.unit);
+                const volumeMl = isSyrup ? (item.dispenseQty != null && Number(item.dispenseQty) >= 1 ? Number(item.dispenseQty) : doseQty) : 0;
+                const syrupLine = isSyrup && packSize > 1 ? calculateSyrupLineItem(volumeMl, bottlePrice, packSize) : null;
+                const stockQty = calculateStockUnits(doseQty, packSize, item.medicine.unit, item.medicine.form, item.doseUnit);
+                const finalQty = isSyrup ? volumeMl : (item.dispenseQty && Number(item.dispenseQty) > 0 ? Number(item.dispenseQty) : stockQty);
+                const effectivePrice = isSyrup && syrupLine ? syrupLine.pricePerMl : bottlePrice;
+
                 addToCart({
                   id: item.medicine.id,
                   name: item.medicine.name,
                   form: item.medicine.form || null,
                   strength: item.strength || item.medicine.strength || null,
-                  unit: item.medicine.unit || "Tablet",
-                  unitPrice: price,
+                  unit: isSyrup ? "ml" : (item.medicine.unit || "Tablet"),
+                  unitPrice: effectivePrice,
                   stock: item.medicine.stockBatches?.reduce((s: number, b: any) => s + (b.currentQuantity || 0), 0) ?? 0,
                   category: item.medicine.category,
                   itemType: item.medicine.itemType || "MEDICINE",
                   barcode: item.medicine.barcode || "",
-                }, qty);
+                }, finalQty);
                 count++;
               }
             }

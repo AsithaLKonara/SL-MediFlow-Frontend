@@ -321,7 +321,9 @@ export function FrontdeskRxEditModal({
   const selectedPharmacyItems = hospitalItems.filter(i => selectedHospitalIds.has(i.id));
   const pharmacySubtotal = selectedPharmacyItems.reduce((sum, item) => {
     const activeBatches = (item.medicine?.stockBatches || []).filter((b: any) => (b.currentQuantity ?? 1) > 0);
-    const bottlePrice = item.unitPrice ?? (activeBatches.length > 0 ? activeBatches[0].unitPrice : (item.medicine?.stockBatches?.[0]?.unitPrice ?? (item.medicine as any)?.retailPrice ?? 0));
+    const bottlePrice = (item.unitPrice && item.unitPrice > 0)
+      ? item.unitPrice
+      : (activeBatches.length > 0 ? activeBatches[0].unitPrice : (item.medicine?.stockBatches?.[0]?.unitPrice ?? (item.medicine as any)?.retailPrice ?? 0));
     const doseQty = item.dispenseQty || calculateDispenseQuantity(item) || 1;
     const packSize = item.medicine?.packSize ?? 1;
     const isSyrup = isSyrupMedication({
@@ -348,7 +350,9 @@ export function FrontdeskRxEditModal({
 
     const cartItems: CartItem[] = selectedItems.map(item => {
       const activeBatches = (item.medicine?.stockBatches || []).filter((b: any) => (b.currentQuantity ?? 1) > 0);
-    const bottlePrice = item.unitPrice ?? (activeBatches.length > 0 ? activeBatches[0].unitPrice : (item.medicine?.stockBatches?.[0]?.unitPrice ?? (item.medicine as any)?.retailPrice ?? 0));
+    const bottlePrice = (item.unitPrice && item.unitPrice > 0)
+      ? item.unitPrice
+      : (activeBatches.length > 0 ? activeBatches[0].unitPrice : (item.medicine?.stockBatches?.[0]?.unitPrice ?? (item.medicine as any)?.retailPrice ?? 0));
       const doseQty = item.dispenseQty || calculateDispenseQuantity(item) || 1;
       const packSize = item.medicine?.packSize ?? 1;
       const isSyrup = isSyrupMedication({
@@ -369,6 +373,8 @@ export function FrontdeskRxEditModal({
           frequency: item.frequency,
           duration: item.duration,
           instructions: item.instructions,
+          unit: item.medicine?.unit,
+          packSize,
           isSyrup: true,
           syrupVolumeMl: lineItem.volumeMl,
           syrupPricePerMl: lineItem.pricePerMl,
@@ -376,7 +382,7 @@ export function FrontdeskRxEditModal({
         };
       }
 
-      const stockQty = calculateStockUnits(doseQty, packSize);
+      const stockQty = calculateStockUnits(doseQty, packSize, item.medicine?.unit, item.medicine?.form, item.doseUnit);
       return {
         id: item.medicine!.id,
         name: item.medicine!.name,
@@ -386,6 +392,8 @@ export function FrontdeskRxEditModal({
         frequency: item.frequency,
         duration: item.duration,
         instructions: item.instructions,
+        unit: item.medicine?.unit,
+        packSize,
       };
     });
 
@@ -950,7 +958,9 @@ export function FrontdeskRxEditModal({
                   const doseQty = item.dispenseQty || calculateDispenseQuantity(item) || 1;
                   const packSize = item.medicine?.packSize ?? 1;
                   const activeBatches = (item.medicine?.stockBatches || []).filter((b: any) => (b.currentQuantity ?? 1) > 0);
-    const bottlePrice = item.unitPrice ?? (activeBatches.length > 0 ? activeBatches[0].unitPrice : (item.medicine?.stockBatches?.[0]?.unitPrice ?? (item.medicine as any)?.retailPrice ?? 0));
+    const bottlePrice = (item.unitPrice && item.unitPrice > 0)
+      ? item.unitPrice
+      : (activeBatches.length > 0 ? activeBatches[0].unitPrice : (item.medicine?.stockBatches?.[0]?.unitPrice ?? (item.medicine as any)?.retailPrice ?? 0));
                   const isSyrup = isSyrupMedication({
                     form: item.medicine?.form,
                     unit: item.medicine?.unit,
