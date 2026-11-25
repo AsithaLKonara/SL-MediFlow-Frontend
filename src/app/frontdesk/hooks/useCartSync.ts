@@ -16,6 +16,7 @@ export type CartItem = {
   packSize?: number;
   department?: string;
   isNewAddition?: boolean;
+  isMedicine?: boolean;
   /** Syrup/liquid pricing fields */
   isSyrup?: boolean;
   bottlePrice?: number;

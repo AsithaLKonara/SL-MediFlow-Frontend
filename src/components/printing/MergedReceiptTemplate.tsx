@@ -283,7 +283,7 @@ export const MergedReceiptTemplate = React.forwardRef<HTMLDivElement, MergedRece
               {/* Items Table - Strict: Hides per-medicine unit price */}
               {receiptData.items && receiptData.items.length > 0 && (() => {
                 const seen = new Set<string>();
-                const deduplicatedItems: MergedTokenItem[] = [];
+                const deduplicatedItems: MergedBillItem[] = [];
 
                 for (const item of receiptData.items) {
                   const rawDesc = (item.name || item.description || "Service/Item").trim();
