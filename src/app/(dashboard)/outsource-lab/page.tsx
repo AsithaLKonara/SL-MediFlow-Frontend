@@ -20,12 +20,12 @@ import OutsideLabView, { OutsideLabItem } from "@/components/lab/OutsideLabView"
 import OutsideLabConfigModal, { CatalogTestItem } from "@/components/lab/OutsideLabConfigModal";
 
 function OutsourceLabContent() {
-  const { token } = useAuth();
+  const { token, user } = useAuth();
   const searchParams = useSearchParams();
   const initialSearch = searchParams.get("search") || searchParams.get("barcode") || searchParams.get("token") || "";
 
   const [selectedDate, setSelectedDate] = useState<string>(() => {
-    return new Date().toISOString().split("T")[0];
+    return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Colombo" }).format(new Date());
   });
   const [items, setItems] = useState<OutsideLabItem[]>([]);
   const [catalogTests, setCatalogTests] = useState<CatalogTestItem[]>([]);
@@ -111,6 +111,11 @@ function OutsourceLabContent() {
               reportUrl: item.reportUrl,
               handedOverAt: item.handedOverAt,
               handedOverBy: item.handedOverBy,
+              outsourcePaid: item.outsourcePaid || false,
+              outsourcePaidAt: item.outsourcePaidAt || null,
+              outsourceReceiptNo: item.outsourceReceiptNo || null,
+              outsourcePaidTo: item.outsourcePaidTo || null,
+              outsourcePaidCost: item.outsourcePaidCost || null,
             };
           });
         }
@@ -217,7 +222,7 @@ function OutsourceLabContent() {
           body: JSON.stringify({
             status: newStatus,
             reportUrl: options?.reportUrl,
-            handedOverBy: "Staff",
+            handedOverBy: user?.fullName || "Staff",
           }),
         }
       );
@@ -293,6 +298,7 @@ function OutsourceLabContent() {
         onOpenConfigModal={() => setIsConfigModalOpen(true)}
         onUpdateStatus={handleUpdateStatus}
         initialSearch={initialSearch}
+        onRefresh={fetchDailyReports}
       />
 
       {/* OUTSIDE LAB CONFIG & COMMISSION MODAL */}
