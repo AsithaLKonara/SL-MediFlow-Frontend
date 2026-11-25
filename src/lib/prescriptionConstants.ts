@@ -16,6 +16,8 @@ export const PRESCRIPTION_FREQUENCIES: FrequencyOption[] = [
   { code: "BD", label: "BD — Twice daily", description: "Every 12 hours / twice daily", timesPerDay: 2 },
   { code: "TDS", label: "TDS — Three times daily", description: "Every 8 hours / 3 times daily", timesPerDay: 3 },
   { code: "QDS", label: "QDS / QID — Four times daily", description: "Every 6 hours / 4 times daily", timesPerDay: 4 },
+  { code: "MANE", label: "Mane — Morning", description: "Once daily in the morning (om / mane)", timesPerDay: 1 },
+  { code: "NOCTE", label: "Nocte — Night", description: "Once daily at night / bedtime (on / nocte)", timesPerDay: 1 },
   { code: "EOD", label: "EOD — Every other day", description: "Alternate days schedule", timesPerDay: 0.5 },
   { code: "STAT", label: "STAT — Immediately / One-time dose", description: "Single immediate administration", timesPerDay: 0 },
   { code: "CUSTOM", label: "CUSTOM — Custom schedule", description: "Clinician-specified schedule" }
@@ -47,6 +49,8 @@ export function getFrequencyLabel(code?: string | null): string {
   if (!code) return "N/A";
   const upper = code.trim().toUpperCase();
   if (upper === "QID") return "Four times daily (QDS/QID)";
+  if (upper === "MANE") return "Mane (Morning)";
+  if (upper === "NOCTE") return "Nocte (Night)";
   const found = PRESCRIPTION_FREQUENCIES.find(f => f.code === upper);
   return found ? found.label : code;
 }
@@ -68,6 +72,10 @@ export function getFrequencyBadgeClass(code?: string | null): string {
       return "bg-amber-100 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300 border border-amber-200 dark:border-amber-800";
     case "OD":
       return "bg-blue-100 text-blue-800 dark:bg-blue-950/50 dark:text-blue-300 border border-blue-200 dark:border-blue-800";
+    case "MANE":
+      return "bg-amber-100 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300 border border-amber-200 dark:border-amber-800";
+    case "NOCTE":
+      return "bg-sky-100 text-sky-800 dark:bg-sky-950/50 dark:text-sky-300 border border-sky-200 dark:border-sky-800";
     case "BD":
       return "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800";
     case "TDS":

@@ -67,6 +67,10 @@ assert.equal(calculateDispenseQuantity({ frequency: "STAT", dosageAmount: "5" })
 assert.equal(calculateDispenseQuantity({ frequency: "TDS", dosageAmount: "5", duration: "5 days" }), 75, "5ml TDS for 5 days = 75 ml");
 assert.equal(calculateDispenseQuantity({ frequency: "BD", dosageAmount: "2.5", duration: "7 days" }), 35, "2.5ml BD for 7 days = 35 ml");
 assert.equal(calculateDispenseQuantity({ frequency: "OD", dosageAmount: "10", duration: "10 days", quantity: 50 }), 50, "Explicit quantity 50 overrides auto-calc 100");
+assert.equal(calculateDispenseQuantity({ frequency: "MANE", dosageAmount: "1", duration: "7 days" }), 7, "1 tab MANE for 7 days = 7 tabs");
+assert.equal(calculateDispenseQuantity({ frequency: "Mane", dosageAmount: "2", duration: "5 days" }), 10, "2 tabs Mane for 5 days = 10 tabs");
+assert.equal(calculateDispenseQuantity({ frequency: "NOCTE", dosageAmount: "1", duration: "14 days" }), 14, "1 tab NOCTE for 14 days = 14 tabs");
+assert.equal(calculateDispenseQuantity({ frequency: "Nocte", dosageAmount: "5", duration: "3 days" }), 15, "5 ml Nocte for 3 days = 15 ml");
 console.log("✔ PASS: calculateDispenseQuantity clinical rules.\n");
 
 // 6. formatMedicationUnitPrice test

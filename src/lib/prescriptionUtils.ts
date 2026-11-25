@@ -80,7 +80,14 @@ export function calculateDispenseQuantity(item: RxQuantityInput): number {
     if (!isNaN(parsed) && parsed > 0) timesPerDay = parsed;
   }
 
-  if (freq === "OD" || freq === "ONCE DAILY") {
+  if (
+    freq === "OD" ||
+    freq === "ONCE DAILY" ||
+    freq === "MANE" ||
+    freq === "MORNING" ||
+    freq === "NOCTE" ||
+    freq === "NIGHT"
+  ) {
     timesPerDay = 1;
   } else if (freq === "BD" || freq === "BID" || freq === "TWICE DAILY") {
     timesPerDay = 2;
