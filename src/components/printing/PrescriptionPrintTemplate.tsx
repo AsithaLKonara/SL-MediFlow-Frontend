@@ -1,6 +1,7 @@
 import React from "react";
 import Barcode from "react-barcode";
 import { getFrequencyLabel, getRouteLabel } from "@/lib/prescriptionConstants";
+import { isSyrupMedication } from "@/lib/prescriptionUtils";
 
 interface PrintProps {
   prescription: any;
@@ -106,9 +107,23 @@ export const PrescriptionPrintTemplate = React.forwardRef<HTMLDivElement, PrintP
                         )}
                       </td>
                       <td className="py-1.5 pl-1 align-top text-right font-mono font-bold text-[12px] text-black">
-                        {item.dispenseQty != null && item.dispenseQty > 0
-                          ? `${item.dispenseQty}${item.medicine?.unit ? ` ${item.dispenseQty > 1 && !item.medicine.unit.endsWith('s') ? item.medicine.unit + 's' : item.medicine.unit}` : ''}`
-                          : "-"}
+                        {(() => {
+                          if (item.dispenseQty == null || item.dispenseQty <= 0) return "-";
+                          const isSyrup = isSyrupMedication({
+                            form: item.medicine?.form,
+                            unit: item.medicine?.unit,
+                            doseUnit: item.doseUnit,
+                            packSize: item.medicine?.packSize
+                          });
+                          if (isSyrup) {
+                            const packSize = item.medicine?.packSize && item.medicine.packSize > 1 ? item.medicine.packSize : 60;
+                            const bottles = Math.max(1, Math.ceil(item.dispenseQty / packSize));
+                            return `${item.dispenseQty} ml${item.medicine?.packSize && item.medicine.packSize > 1 ? ` (${bottles} btl)` : ''}`;
+                          }
+                          const u = item.medicine?.unit || "";
+                          const plural = item.dispenseQty > 1 && u && !u.endsWith('s') ? `${u}s` : u;
+                          return `${item.dispenseQty}${plural ? ` ${plural}` : ''}`;
+                        })()}
                       </td>
                     </tr>
                   );

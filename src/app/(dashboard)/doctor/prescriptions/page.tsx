@@ -44,7 +44,7 @@ import {
   getFrequencyBadgeClass,
   getRouteBadgeClass
 } from "@/lib/prescriptionConstants";
-import { calculateDispenseQuantity, calculateStockUnits, formatDispenseLabel } from "@/lib/prescriptionUtils";
+import { calculateDispenseQuantity, calculateStockUnits, formatDispenseLabel, isSyrupMedication } from "@/lib/prescriptionUtils";
 
 interface PrescriptionItem {
   id: string;
@@ -364,7 +364,7 @@ export default function PrescriptionDashboardPage() {
     });
 
     const med = catalogMedicines.find(m => m.id === itemForm.medicineId || m.name.toLowerCase() === itemForm.drugName.trim().toLowerCase());
-    const stockQty = calculateStockUnits(doseQty, med?.packSize ?? 1, med?.unit);
+    const stockQty = calculateStockUnits(doseQty, med?.packSize ?? 1, med?.unit, med?.form, itemForm.doseUnit);
     const finalQty = itemForm.quantity ? Number(itemForm.quantity) : stockQty;
 
     const payload = {
@@ -1173,16 +1173,28 @@ export default function PrescriptionDashboardPage() {
                         quantity: itemForm.quantity ? Number(itemForm.quantity) : null
                       });
                       const med = catalogMedicines.find(m => m.id === itemForm.medicineId || m.name.toLowerCase() === itemForm.drugName.trim().toLowerCase());
-                      const stockQty = calculateStockUnits(doseQty, med?.packSize ?? 1, med?.unit);
-                      const label = formatDispenseLabel(stockQty, med?.unit);
+                      const isSyrup = isSyrupMedication({
+                        form: med?.form,
+                        unit: med?.unit,
+                        doseUnit: itemForm.doseUnit,
+                        packSize: med?.packSize
+                      });
+                      const stockQty = calculateStockUnits(doseQty, med?.packSize ?? 1, med?.unit, med?.form, itemForm.doseUnit);
+                      const label = isSyrup ? `${stockQty} ml` : formatDispenseLabel(stockQty, med?.unit);
+                      const bottlePack = med?.packSize && med.packSize > 1 ? med.packSize : 60;
+                      const bottles = Math.max(1, Math.ceil(stockQty / bottlePack));
                       return (
                         <span className="font-mono text-primary font-extrabold text-sm">
                           {label}
-                          {med && med.packSize > 1 && (
+                          {isSyrup ? (
+                            <span className="text-[11px] font-normal text-muted-foreground ml-2">
+                              ({bottles} {bottles > 1 ? "Bottles" : "Bottle"})
+                            </span>
+                          ) : med && med.packSize > 1 ? (
                             <span className="text-[11px] font-normal text-muted-foreground ml-2">
                               ({doseQty} {itemForm.doseUnit || "units"} total)
                             </span>
-                          )}
+                          ) : null}
                         </span>
                       );
                     })()}

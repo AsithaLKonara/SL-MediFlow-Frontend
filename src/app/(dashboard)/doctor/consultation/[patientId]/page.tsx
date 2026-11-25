@@ -16,7 +16,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { calculateDispenseQuantity, calculateStockUnits, formatDispenseLabel } from "@/lib/prescriptionUtils";
+import { calculateDispenseQuantity, calculateStockUnits, formatDispenseLabel, isSyrupMedication } from "@/lib/prescriptionUtils";
 import { triggerPrinterAutoCut } from "@/lib/printerAutoCut";
 import { LabTestsModal } from "@/components/doctor/LabTestsModal";
 import { ExtraServicesModal, SelectedExtraService } from "@/components/doctor/ExtraServicesModal";
@@ -143,7 +143,8 @@ export default function ConsultationPage() {
     timesPerDay: "",
     tabletsPerTime: "",
     packSize: 1,
-    unit: "Tablet"
+    unit: "Tablet",
+    form: "Tablet"
   };
   const [addedDrugs, setAddedDrugs] = useState<typeof initialDrugState[]>([]);
   const [currentDrug, setCurrentDrug] = useState(initialDrugState);
@@ -436,7 +437,8 @@ export default function ConsultationPage() {
 
               const medPackSize = item.medicine?.packSize ?? 1;
               const medUnit = item.medicine?.unit || "Tablet";
-              const stockQty = calculateStockUnits(resolvedDoseQty, medPackSize, medUnit);
+              const medForm = item.medicine?.form || "";
+              const stockQty = calculateStockUnits(resolvedDoseQty, medPackSize, medUnit, medForm, item.doseUnit);
               const finalDispenseQty = item.dispenseQty != null && Number(item.dispenseQty) >= 1
                 ? Number(item.dispenseQty)
                 : stockQty;
@@ -460,7 +462,8 @@ export default function ConsultationPage() {
                 timesPerDay: "",
                 tabletsPerTime: "",
                 packSize: medPackSize,
-                unit: medUnit
+                unit: medUnit,
+                form: medForm
               };
             });
             setAddedDrugs(parsedDrugs);
@@ -474,7 +477,7 @@ export default function ConsultationPage() {
     if (!currentDrug.drug.trim()) return toast.error("Medication name is required.");
     
     const doseQty = calculateDispenseQuantity(currentDrug);
-    const stockQty = calculateStockUnits(doseQty, currentDrug.packSize ?? 1, currentDrug.unit);
+    const stockQty = calculateStockUnits(doseQty, currentDrug.packSize ?? 1, currentDrug.unit, currentDrug.form, currentDrug.doseUnit);
     const finalDispenseQty = currentDrug.quantity != null && Number(currentDrug.quantity) >= 1
       ? Number(currentDrug.quantity)
       : stockQty;
@@ -563,7 +566,8 @@ export default function ConsultationPage() {
       route: defaultRoute,
       medicineId: medicine.id,
       packSize: medicine.packSize ?? 1,
-      unit: medicine.unit || "Tablet"
+      unit: medicine.unit || "Tablet",
+      form: medicine.form || ""
     }));
     setActiveDrugSearch(false);
     
@@ -657,7 +661,7 @@ export default function ConsultationPage() {
         customConsultationFee: selectedFee !== null ? selectedFee : (customDocFee ? Number(customDocFee) : undefined),
         items: addedDrugs.map(d => {
           const doseQty = calculateDispenseQuantity(d);
-          const stockQty = calculateStockUnits(doseQty, d.packSize ?? 1, d.unit);
+          const stockQty = calculateStockUnits(doseQty, d.packSize ?? 1, d.unit, d.form, d.doseUnit);
           const finalDispenseQty = d.quantity != null && Number(d.quantity) >= 1
             ? Number(d.quantity)
             : (d.dispenseQty || stockQty);
@@ -1569,19 +1573,31 @@ export default function ConsultationPage() {
                       </label>
                       {(() => {
                         const doseUnits = calculateDispenseQuantity(currentDrug);
-                        const stockUnits = calculateStockUnits(doseUnits, currentDrug.packSize ?? 1, currentDrug.unit);
-                        const label = formatDispenseLabel(stockUnits, currentDrug.unit);
+                        const isSyrup = isSyrupMedication({
+                          form: currentDrug.form,
+                          unit: currentDrug.unit,
+                          doseUnit: currentDrug.doseUnit,
+                          packSize: currentDrug.packSize
+                        });
+                        const stockUnits = calculateStockUnits(doseUnits, currentDrug.packSize ?? 1, currentDrug.unit, currentDrug.form, currentDrug.doseUnit);
+                        const label = isSyrup ? `${stockUnits} ml` : formatDispenseLabel(stockUnits, currentDrug.unit);
+                        const bottlePack = currentDrug.packSize && currentDrug.packSize > 1 ? currentDrug.packSize : 60;
+                        const bottles = Math.max(1, Math.ceil(stockUnits / bottlePack));
                         return (
                           <div className="flex flex-col justify-center h-9 px-3 rounded-md border border-input bg-muted/40">
                             <div className="flex items-center gap-1.5 overflow-hidden">
                               <span className="font-mono font-bold text-primary text-sm shrink-0">
                                 {label}
                               </span>
-                              {currentDrug.packSize > 1 && (
+                              {isSyrup ? (
+                                <span className="text-[10px] text-muted-foreground ml-auto font-mono truncate">
+                                  ({bottles} {bottles > 1 ? "Bottles" : "Bottle"})
+                                </span>
+                              ) : currentDrug.packSize > 1 ? (
                                 <span className="text-[10px] text-muted-foreground ml-auto font-mono truncate">
                                   ({doseUnits} {currentDrug.doseUnit || "units"} total)
                                 </span>
-                              )}
+                              ) : null}
                             </div>
                           </div>
                         );
@@ -1589,7 +1605,16 @@ export default function ConsultationPage() {
                     </div>
                     <div className="md:col-span-3">
                       <label className="block text-[11px] uppercase font-bold text-muted-foreground mb-1.5">
-                        Override Qty {currentDrug.unit ? `(${currentDrug.unit}s)` : "(Optional)"}
+                        Override Qty {(() => {
+                          const isSyrup = isSyrupMedication({
+                            form: currentDrug.form,
+                            unit: currentDrug.unit,
+                            doseUnit: currentDrug.doseUnit,
+                            packSize: currentDrug.packSize
+                          });
+                          if (isSyrup) return "(ml)";
+                          return currentDrug.unit ? `(${currentDrug.unit}s)` : "(Optional)";
+                        })()}
                       </label>
                       <Input
                         type="number"
@@ -1752,15 +1777,27 @@ export default function ConsultationPage() {
                           <TableCell className="text-center font-bold text-foreground">
                             {(() => {
                               const doseUnits = calculateDispenseQuantity(d);
-                              const stockUnits = calculateStockUnits(doseUnits, d.packSize ?? 1, d.unit);
+                              const isSyrup = isSyrupMedication({
+                                form: d.form,
+                                unit: d.unit,
+                                doseUnit: d.doseUnit,
+                                packSize: d.packSize
+                              });
+                              const stockUnits = calculateStockUnits(doseUnits, d.packSize ?? 1, d.unit, d.form, d.doseUnit);
                               const finalQty = d.quantity != null ? d.quantity : (d.dispenseQty || stockUnits);
-                              const label = formatDispenseLabel(finalQty, d.unit);
+                              const label = isSyrup ? `${finalQty} ml` : formatDispenseLabel(finalQty, d.unit);
+                              const bottlePack = d.packSize && d.packSize > 1 ? d.packSize : 60;
+                              const bottles = Math.max(1, Math.ceil(finalQty / bottlePack));
                               return (
                                 <div className="flex flex-col items-center">
                                   <span className="px-2.5 py-1 rounded-md bg-primary/10 text-primary border border-primary/20 text-xs font-mono">
                                     {label}
                                   </span>
-                                  {d.packSize && d.packSize > 1 ? (
+                                  {isSyrup ? (
+                                    <span className="text-[10px] text-muted-foreground mt-0.5 font-normal">
+                                      ({bottles} {bottles > 1 ? "Bottles" : "Bottle"})
+                                    </span>
+                                  ) : d.packSize && d.packSize > 1 ? (
                                     <span className="text-[10px] text-muted-foreground mt-0.5 font-normal">
                                       ({doseUnits} {d.doseUnit || "units"})
                                     </span>
@@ -1967,6 +2004,7 @@ export default function ConsultationPage() {
       <LabOrderModal
         isOpen={isLabModalOpen}
         onClose={() => setIsLabModalOpen(false)}
+        token={token || undefined}
         onConfirm={(tests, urgent) => {
           setSelectedTests(tests);
           setIsUrgent(urgent);
@@ -1980,6 +2018,7 @@ export default function ConsultationPage() {
       <ExtraServiceOrderModal
         isOpen={isExtraServiceModalOpen}
         onClose={() => setIsExtraServiceModalOpen(false)}
+        token={token || undefined}
         onConfirm={(services) => {
           setSelectedExtraServices(services);
         }}

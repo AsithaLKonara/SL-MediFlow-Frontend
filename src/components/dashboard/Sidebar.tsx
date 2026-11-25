@@ -167,7 +167,7 @@ const roleLabelMap: Record<string, string> = {
 export function Sidebar() {
   const pathname = usePathname();
   const { isCollapsed } = useSidebar();
-  const { user } = useAuth();
+  const { user, logout } = useAuth();
 
   // Determine the current role from the user context, fallback to pathname, then superadmin
   const roleKey = user?.role?.toLowerCase() || Object.keys(roleNavConfig).find((key) =>
@@ -257,17 +257,18 @@ export function Sidebar() {
       </nav>
 
       <div className={cn("border-t shrink-0 flex flex-col", isCollapsed ? "p-2" : "p-4")}>
-        <Link
-          href="/login"
+        <button
+          type="button"
+          onClick={() => logout()}
           title={isCollapsed ? "Logout" : undefined}
           className={cn(
-            "flex items-center rounded-md text-sm font-medium text-muted-foreground hover:bg-destructive/10 hover:text-destructive transition-colors",
+            "flex items-center w-full rounded-md text-sm font-medium text-muted-foreground hover:bg-destructive/10 hover:text-destructive transition-colors cursor-pointer border-0 bg-transparent text-left",
             isCollapsed ? "justify-center py-3 px-0" : "gap-3 px-3 py-2.5"
           )}
         >
           <LogOut className={cn(isCollapsed ? "w-6 h-6 text-destructive" : "w-5 h-5")} />
           {!isCollapsed && <span>Logout</span>}
-        </Link>
+        </button>
       </div>
     </aside>
   );

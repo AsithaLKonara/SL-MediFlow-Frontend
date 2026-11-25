@@ -1,10 +1,11 @@
 "use client";
 
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useCallback } from "react";
 import { Search, X, FlaskConical, AlertCircle, Check, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
+import { useAuth } from "@/components/providers/AuthProvider";
 
 export interface LabTestItem {
   id: string;
@@ -27,6 +28,7 @@ interface LabOrderModalProps {
   initialIsUrgent?: boolean;
   alreadyBookedTestIds?: Set<string>;
   alreadyBookedTestNames?: Set<string>;
+  token?: string;
 }
 
 export function LabOrderModal({
@@ -36,8 +38,10 @@ export function LabOrderModal({
   initialSelectedTests = [],
   initialIsUrgent = false,
   alreadyBookedTestIds,
-  alreadyBookedTestNames
+  alreadyBookedTestNames,
+  token: passedToken
 }: LabOrderModalProps) {
+  const { token: authCtxToken } = useAuth();
   const [catalog, setCatalog] = useState<LabTestItem[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
@@ -45,27 +49,17 @@ export function LabOrderModal({
   const [selectedMap, setSelectedMap] = useState<Record<string, LabTestItem>>({});
   const [isUrgent, setIsUrgent] = useState(initialIsUrgent);
 
-  // Sync initial selection when opened
-  useEffect(() => {
-    if (isOpen) {
-      const map: Record<string, LabTestItem> = {};
-      initialSelectedTests.forEach(t => {
-        map[t.id] = t;
-      });
-      setSelectedMap(map);
-      setIsUrgent(initialIsUrgent);
-      fetchCatalog();
-    }
-  }, [isOpen, initialSelectedTests, initialIsUrgent]);
-
-  const fetchCatalog = async () => {
+  const fetchCatalog = useCallback(async () => {
     try {
       setIsLoading(true);
-      const token = typeof window !== "undefined" ? localStorage.getItem("token") : "";
+      const activeToken = passedToken || authCtxToken || (typeof window !== "undefined" ? localStorage.getItem("token") : "");
+      const headers: Record<string, string> = {};
+      if (activeToken) {
+        headers["Authorization"] = `Bearer ${activeToken}`;
+      }
       const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/lab/catalog`, {
-        headers: {
-          Authorization: `Bearer ${token}`
-        }
+        headers,
+        credentials: "include"
       });
       if (res.ok) {
         const data = await res.json();
@@ -78,7 +72,20 @@ export function LabOrderModal({
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [passedToken, authCtxToken]);
+
+  // Sync initial selection when opened
+  useEffect(() => {
+    if (isOpen) {
+      const map: Record<string, LabTestItem> = {};
+      initialSelectedTests.forEach(t => {
+        map[t.id] = t;
+      });
+      setSelectedMap(map);
+      setIsUrgent(initialIsUrgent);
+      fetchCatalog();
+    }
+  }, [isOpen, initialSelectedTests, initialIsUrgent, fetchCatalog]);
 
   // Keyboard escape
   useEffect(() => {

@@ -146,7 +146,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     localStorage.removeItem("user");
     document.cookie = "amaz_token=; path=/; max-age=0";
     document.cookie = "amaz_role=; path=/; max-age=0";
-    router.push("/login");
+    if (typeof window !== "undefined") {
+      window.location.href = "/login";
+    } else {
+      router.push("/login");
+    }
   };
 
   return (

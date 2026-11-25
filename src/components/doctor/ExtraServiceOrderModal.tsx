@@ -1,10 +1,11 @@
 "use client";
 
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useCallback } from "react";
 import { Search, X, Activity, Check, Loader2, Stethoscope, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
+import { useAuth } from "@/components/providers/AuthProvider";
 
 export interface ExtraServiceItem {
   id: string;
@@ -26,38 +27,33 @@ interface ExtraServiceOrderModalProps {
   onClose: () => void;
   onConfirm: (selectedServices: ExtraServiceItem[]) => void;
   initialSelectedServices?: ExtraServiceItem[];
+  token?: string;
 }
 
 export function ExtraServiceOrderModal({
   isOpen,
   onClose,
   onConfirm,
-  initialSelectedServices = []
+  initialSelectedServices = [],
+  token: passedToken
 }: ExtraServiceOrderModalProps) {
+  const { token: authCtxToken } = useAuth();
   const [services, setServices] = useState<ExtraServiceItem[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedMap, setSelectedMap] = useState<Record<string, ExtraServiceItem>>({});
 
-  useEffect(() => {
-    if (isOpen) {
-      const map: Record<string, ExtraServiceItem> = {};
-      initialSelectedServices.forEach(s => {
-        map[s.id] = s;
-      });
-      setSelectedMap(map);
-      fetchServices();
-    }
-  }, [isOpen, initialSelectedServices]);
-
-  const fetchServices = async () => {
+  const fetchServices = useCallback(async () => {
     try {
       setIsLoading(true);
-      const token = typeof window !== "undefined" ? localStorage.getItem("token") : "";
+      const activeToken = passedToken || authCtxToken || (typeof window !== "undefined" ? localStorage.getItem("token") : "");
+      const headers: Record<string, string> = {};
+      if (activeToken) {
+        headers["Authorization"] = `Bearer ${activeToken}`;
+      }
       const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/extra-services`, {
-        headers: {
-          Authorization: `Bearer ${token}`
-        }
+        headers,
+        credentials: "include"
       });
       if (res.ok) {
         const data = await res.json();
@@ -70,7 +66,18 @@ export function ExtraServiceOrderModal({
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [passedToken, authCtxToken]);
+
+  useEffect(() => {
+    if (isOpen) {
+      const map: Record<string, ExtraServiceItem> = {};
+      initialSelectedServices.forEach(s => {
+        map[s.id] = s;
+      });
+      setSelectedMap(map);
+      fetchServices();
+    }
+  }, [isOpen, initialSelectedServices, fetchServices]);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
