@@ -86,10 +86,10 @@ export const CashoutVoucherReceipt = React.forwardRef<HTMLDivElement, { data: Ca
         {/* Barcode & Signatures */}
         <div className="mt-4 text-center border-t border-black pt-3 flex flex-col items-center">
           {data.receiptNumber && (
-            <div className="mb-2">
+            <div className="mb-2 max-w-full flex justify-center overflow-hidden [&>svg]:max-w-full [&>svg]:h-auto">
               <Barcode
                 value={data.receiptNumber}
-                width={1.2}
+                width={0.85}
                 height={28}
                 fontSize={9}
                 margin={0}
