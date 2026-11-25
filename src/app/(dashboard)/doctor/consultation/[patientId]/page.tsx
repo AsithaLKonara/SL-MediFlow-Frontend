@@ -1581,23 +1581,17 @@ export default function ConsultationPage() {
                         });
                         const stockUnits = calculateStockUnits(doseUnits, currentDrug.packSize ?? 1, currentDrug.unit, currentDrug.form, currentDrug.doseUnit);
                         const label = isSyrup ? `${stockUnits} ml` : formatDispenseLabel(stockUnits, currentDrug.unit);
-                        const bottlePack = currentDrug.packSize && currentDrug.packSize > 1 ? currentDrug.packSize : 60;
-                        const bottles = Math.max(1, Math.ceil(stockUnits / bottlePack));
                         return (
                           <div className="flex flex-col justify-center h-9 px-3 rounded-md border border-input bg-muted/40">
                             <div className="flex items-center gap-1.5 overflow-hidden">
                               <span className="font-mono font-bold text-primary text-sm shrink-0">
                                 {label}
                               </span>
-                              {isSyrup ? (
-                                <span className="text-[10px] text-muted-foreground ml-auto font-mono truncate">
-                                  ({bottles} {bottles > 1 ? "Bottles" : "Bottle"})
-                                </span>
-                              ) : currentDrug.packSize > 1 ? (
+                              {!isSyrup && currentDrug.packSize > 1 && (
                                 <span className="text-[10px] text-muted-foreground ml-auto font-mono truncate">
                                   ({doseUnits} {currentDrug.doseUnit || "units"} total)
                                 </span>
-                              ) : null}
+                              )}
                             </div>
                           </div>
                         );
@@ -1786,18 +1780,12 @@ export default function ConsultationPage() {
                               const stockUnits = calculateStockUnits(doseUnits, d.packSize ?? 1, d.unit, d.form, d.doseUnit);
                               const finalQty = d.quantity != null ? d.quantity : (d.dispenseQty || stockUnits);
                               const label = isSyrup ? `${finalQty} ml` : formatDispenseLabel(finalQty, d.unit);
-                              const bottlePack = d.packSize && d.packSize > 1 ? d.packSize : 60;
-                              const bottles = Math.max(1, Math.ceil(finalQty / bottlePack));
                               return (
                                 <div className="flex flex-col items-center">
                                   <span className="px-2.5 py-1 rounded-md bg-primary/10 text-primary border border-primary/20 text-xs font-mono">
                                     {label}
                                   </span>
-                                  {isSyrup ? (
-                                    <span className="text-[10px] text-muted-foreground mt-0.5 font-normal">
-                                      ({bottles} {bottles > 1 ? "Bottles" : "Bottle"})
-                                    </span>
-                                  ) : d.packSize && d.packSize > 1 ? (
+                                  {!isSyrup && d.packSize && d.packSize > 1 ? (
                                     <span className="text-[10px] text-muted-foreground mt-0.5 font-normal">
                                       ({doseUnits} {d.doseUnit || "units"})
                                     </span>

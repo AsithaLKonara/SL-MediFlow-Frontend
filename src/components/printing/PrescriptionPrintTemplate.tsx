@@ -116,9 +116,7 @@ export const PrescriptionPrintTemplate = React.forwardRef<HTMLDivElement, PrintP
                             packSize: item.medicine?.packSize
                           });
                           if (isSyrup) {
-                            const packSize = item.medicine?.packSize && item.medicine.packSize > 1 ? item.medicine.packSize : 60;
-                            const bottles = Math.max(1, Math.ceil(item.dispenseQty / packSize));
-                            return `${item.dispenseQty} ml${item.medicine?.packSize && item.medicine.packSize > 1 ? ` (${bottles} btl)` : ''}`;
+                            return `${item.dispenseQty} ml`;
                           }
                           const u = item.medicine?.unit || "";
                           const plural = item.dispenseQty > 1 && u && !u.endsWith('s') ? `${u}s` : u;
