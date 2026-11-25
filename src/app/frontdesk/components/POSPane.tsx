@@ -372,17 +372,45 @@ export function POSPane() {
 
   const getCartItemStock = useCallback((item: CartItem) => {
     if (item.department === "LAB" || item.department === "EXTRA_SERVICE") {
-      return { available: 9999, isInsufficient: false, isOutOfStock: false };
+      return { available: 9999, stockUnits: 9999, isInsufficient: false, isOutOfStock: false, unitLabel: "unit", isSyrup: false, packSize: 1 };
     }
     const med = availableMedicines.find(
       (m) => m.id === item.id || m.name.toLowerCase() === item.name.toLowerCase()
     );
-    const available = med
+    const stockUnits = med
       ? (med.stockBatches?.reduce((sum: number, b: any) => sum + (b.currentQuantity ?? b.quantity ?? 0), 0) ?? 0)
       : ((item as any).stock ?? 0);
-    const isOutOfStock = available <= 0;
-    const isInsufficient = available < item.qty;
-    return { available, isInsufficient, isOutOfStock };
+
+    const packSize = (item.packSize && item.packSize > 0)
+      ? item.packSize
+      : (med?.packSize && med.packSize > 0 ? med.packSize : 1);
+
+    const isSyrup = !!(item.isSyrup || isSyrupMedication({
+      form: med?.form,
+      unit: med?.unit || item.unit,
+      packSize
+    }));
+
+    // For syrups: stockUnits (bottles) * packSize (ml/bottle) = total available ml
+    // For solid boxes/strips with packSize > 1: stockUnits * packSize = total available tablets/capsules
+    // For single discrete units (packSize = 1): stockUnits * 1 = total available units
+    const availableDoseUnits = stockUnits * packSize;
+    const isOutOfStock = stockUnits <= 0 || availableDoseUnits <= 0;
+    const isInsufficient = availableDoseUnits < item.qty;
+
+    const unitLabel = isSyrup
+      ? "ml"
+      : (item.unit ? (item.unit.toLowerCase().endsWith('s') ? item.unit : `${item.unit}s`) : "units");
+
+    return {
+      available: availableDoseUnits,
+      stockUnits,
+      packSize,
+      isSyrup,
+      unitLabel,
+      isInsufficient,
+      isOutOfStock
+    };
   }, [availableMedicines]);
 
   const hasInsufficientStock = cart.some((item) => getCartItemStock(item).isInsufficient);
@@ -1069,7 +1097,20 @@ export function POSPane() {
                   </div>
                   <div className="text-right">
                     <div className="font-bold text-primary">LKR {m.stockBatches?.find((b: any) => (b.currentQuantity ?? 0) > 0)?.unitPrice || m.stockBatches?.[0]?.unitPrice || m.retailPrice || 0}</div>
-                    <div className="text-xs text-muted-foreground">Stock: {m.stockBatches?.reduce((sum: number, b: { currentQuantity?: number }) => sum + (b.currentQuantity || 0), 0) || 0}</div>
+                    <div className="text-xs text-muted-foreground">
+                      {(() => {
+                        const stockCount = m.stockBatches?.reduce((sum: number, b: { currentQuantity?: number }) => sum + (b.currentQuantity || 0), 0) || 0;
+                        const isLqd = ["Syrup", "Suspension", "Liquid"].includes(m.form || "") || m.unit === "Bottle";
+                        const pSize = m.packSize && m.packSize > 1 ? m.packSize : 1;
+                        if (isLqd && pSize > 1) {
+                          return `Stock: ${stockCount} ${stockCount === 1 ? 'Bottle' : 'Bottles'} (${stockCount * pSize} ml)`;
+                        }
+                        if (pSize > 1) {
+                          return `Stock: ${stockCount} ${m.unit || 'Packs'} (${stockCount * pSize} Tabs)`;
+                        }
+                        return `Stock: ${stockCount} ${m.unit ? (stockCount === 1 ? m.unit : `${m.unit}s`) : 'units'}`;
+                      })()}
+                    </div>
                   </div>
                 </button>
               ))
@@ -1189,8 +1230,12 @@ export function POSPane() {
                         <AlertTriangle className="w-3 h-3 shrink-0" />
                         <span>
                           {stockInfo.isOutOfStock
-                            ? "0 units available in pharmacy"
-                            : `Only ${stockInfo.available} in stock (requested: ${item.qty})`}
+                            ? `0 ${stockInfo.unitLabel} available in pharmacy`
+                            : stockInfo.isSyrup
+                              ? `Only ${stockInfo.available} ml in stock (${stockInfo.stockUnits} ${stockInfo.stockUnits === 1 ? 'bottle' : 'bottles'}) (requested: ${item.qty} ml)`
+                              : stockInfo.packSize > 1
+                                ? `Only ${stockInfo.available} ${stockInfo.unitLabel} in stock (${stockInfo.stockUnits} packs) (requested: ${item.qty})`
+                                : `Only ${stockInfo.available} ${stockInfo.unitLabel} in stock (requested: ${item.qty})`}
                         </span>
                       </div>
                     )}
