@@ -241,9 +241,9 @@ export default function OutsourceLabCashoutModal({
   return (
     <>
       <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-        <DialogContent className="max-w-2xl bg-card border-border/80 shadow-2xl p-0 overflow-hidden" data-testid="outsource-cashout-modal">
+        <DialogContent className="max-w-2xl max-h-[90vh] sm:max-h-[85vh] bg-card border-border/80 shadow-2xl p-0 flex flex-col overflow-hidden" data-testid="outsource-cashout-modal">
           {/* Header */}
-          <div className="p-5 border-b bg-muted/20 flex items-center justify-between">
+          <div className="p-5 border-b bg-muted/20 flex items-center justify-between shrink-0">
             <div className="flex items-center gap-3">
               <div className="p-2.5 rounded-xl bg-cyan-500/10 text-cyan-600 border border-cyan-500/20">
                 <Wallet className="w-5 h-5" />
@@ -265,7 +265,7 @@ export default function OutsourceLabCashoutModal({
           </div>
 
           {/* Body Content */}
-          <div className="p-5 space-y-5 max-h-[75vh] overflow-y-auto">
+          <div className="p-5 space-y-5 overflow-y-auto flex-1 min-h-0 scrollbar-thin">
             {activeVoucher ? (
               /* Success / Voucher State */
               <div className="text-center py-6 space-y-4">
@@ -486,7 +486,7 @@ export default function OutsourceLabCashoutModal({
 
           {/* Footer Actions */}
           {!activeVoucher && (
-            <div className="p-4 border-t bg-muted/10 flex items-center justify-between">
+            <div className="p-4 border-t bg-muted/10 flex items-center justify-between shrink-0 mt-auto">
               <Button type="button" variant="ghost" onClick={onClose} disabled={isSubmitting}>
                 Cancel
               </Button>
