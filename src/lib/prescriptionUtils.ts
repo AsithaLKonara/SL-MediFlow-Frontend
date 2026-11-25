@@ -167,10 +167,15 @@ export function formatDispenseLabel(stockUnits: number, unit?: string | null): s
  * Detects whether a prescription item represents a liquid/syrup formulation
  * that should be priced per-millilitre rather than per whole bottle.
  *
- * Rules (any one is sufficient):
- *  - Medicine form is Syrup, Suspension, or Liquid (case-insensitive)
- *  - Dose unit is "ml" (case-insensitive)
- *  - Stock unit is "Bottle" and packSize > 1  (e.g. 60 ml bottles)
+ * Invariants:
+ *  1. SOLID / DISCRETE FORMULATION HARD EXCLUSION:
+ *     Tablets, capsules, pills, strips, tubes, creams, ointments, gels, suppositories,
+ *     patches, sachets, inhalers, and drops must NEVER be treated as syrups, even if
+ *     the doseUnit happens to be 'ml'.
+ *  2. TRUE LIQUID QUALIFICATION:
+ *     Only medicines whose form is explicitly Syrup, Suspension, Liquid, Elixir,
+ *     or Oral Solution, OR whose stock unit is "Bottle" with packSize > 1 (excluding drops),
+ *     qualify as syrup.
  */
 export function isSyrupMedication(item: {
   form?: string | null;
@@ -179,14 +184,34 @@ export function isSyrupMedication(item: {
   packSize?: number | null;
 }): boolean {
   const form = (item.form ?? "").trim().toLowerCase();
-  if (["syrup", "suspension", "liquid"].includes(form)) return true;
-
-  const doseUnit = (item.doseUnit ?? "").trim().toLowerCase();
-  if (doseUnit === "ml") return true;
-
   const unit = (item.unit ?? "").trim().toLowerCase();
+
+  // 1. HARD EXCLUSION: If form or unit indicates a solid or discrete formulation, NEVER treat as syrup
+  const solidKeywords = [
+    "tablet", "tab", "capsule", "cap", "pill", "strip",
+    "tube", "cream", "ointment", "gel", "suppository",
+    "patch", "sachet", "inhaler", "drop"
+  ];
+  if (solidKeywords.some(kw => form.includes(kw) || unit.includes(kw))) {
+    return false;
+  }
+
+  // 2. TRUE LIQUID FORMS
+  if (["syrup", "suspension", "liquid", "oral solution", "elixir"].some(l => form.includes(l))) {
+    return true;
+  }
+
+  // 3. Stock unit is Bottle with packSize > 1 (e.g. 60ml, 100ml, 120ml bottles)
   const packSize = item.packSize ?? 1;
-  if (unit === "bottle" && packSize > 1) return true;
+  if (unit === "bottle" && packSize > 1) {
+    return true;
+  }
+
+  // 4. Fallback: only if form and unit are completely unspecified AND doseUnit is explicitly "ml"
+  const doseUnit = (item.doseUnit ?? "").trim().toLowerCase();
+  if (!form && !unit && doseUnit === "ml") {
+    return true;
+  }
 
   return false;
 }
@@ -198,6 +223,25 @@ export function isSyrupMedication(item: {
 export function getSyrupPerMlPrice(bottlePrice: number, packSize: number): number {
   if (!packSize || packSize <= 0) return 0;
   return Number((bottlePrice / packSize).toFixed(2));
+}
+
+/**
+ * Formats a clean unit price label for any medication.
+ * - For syrups: "LKR 4.00 / ml"
+ * - For tablets/capsules/units: "LKR 15.00 / tab", "LKR 35.00 / cap", etc.
+ */
+export function formatMedicationUnitPrice(
+  price: number,
+  unit?: string | null,
+  isSyrup: boolean = false
+): string {
+  if (price <= 0) return "Price Not Set";
+  if (isSyrup) {
+    return `LKR ${price.toFixed(2)} / ml`;
+  }
+  const cleanUnit = (unit || "unit").trim().toLowerCase().replace(/s$/, "");
+  const shortUnit = cleanUnit === "tablet" ? "tab" : cleanUnit === "capsule" ? "cap" : cleanUnit;
+  return `LKR ${price.toFixed(2)} / ${shortUnit}`;
 }
 
 /**

@@ -44,6 +44,7 @@ import {
   isSyrupMedication,
   getSyrupPerMlPrice,
   calculateSyrupLineItem,
+  formatMedicationUnitPrice,
 } from "@/lib/prescriptionUtils";
 import {
   PRESCRIPTION_ROUTES,
@@ -970,15 +971,17 @@ export function FrontdeskRxEditModal({
                   let qtyLabel: string;
                   let lineTotal: number;
                   let unitPriceDisplay: string | undefined;
+                  const hasPrice = bottlePrice > 0;
                   if (isSyrup) {
                     const syrupLine = calculateSyrupLineItem(doseQty, bottlePrice, packSize);
                     qtyLabel = syrupLine.qtyLabel;
                     lineTotal = syrupLine.lineTotal;
-                    unitPriceDisplay = syrupLine.unitPriceLabel;
+                    unitPriceDisplay = hasPrice ? syrupLine.unitPriceLabel : "Price Not Set";
                   } else {
                     const stockQty = calculateStockUnits(doseQty, packSize);
                     qtyLabel = formatDispenseLabel(stockQty, item.medicine?.unit);
                     lineTotal = bottlePrice * stockQty;
+                    unitPriceDisplay = formatMedicationUnitPrice(bottlePrice, item.medicine?.unit, false);
                   }
                   const clinical = formatClinicalSummary(item);
 
@@ -1002,6 +1005,11 @@ export function FrontdeskRxEditModal({
                           <span className="font-bold text-sm text-foreground truncate">
                             {item.drugName}
                           </span>
+                          {!hasPrice && (
+                            <span className="text-[10px] font-semibold text-amber-500 bg-amber-500/10 px-1.5 py-0.5 rounded border border-amber-500/20 shrink-0">
+                              Price Not Configured
+                            </span>
+                          )}
                           {clinical && (
                             <span className="text-xs text-muted-foreground truncate hidden sm:inline">
                               | {clinical}
@@ -1013,7 +1021,13 @@ export function FrontdeskRxEditModal({
                             QTY {qtyLabel}
                           </span>
                           {unitPriceDisplay && (
-                            <span className="text-[10px] text-muted-foreground font-mono">
+                            <span
+                              className={`text-[10px] font-mono ${
+                                !hasPrice
+                                  ? "text-amber-500 font-bold bg-amber-500/10 px-1.5 py-0.5 rounded border border-amber-500/20"
+                                  : "text-muted-foreground"
+                              }`}
+                            >
                               {unitPriceDisplay}
                             </span>
                           )}

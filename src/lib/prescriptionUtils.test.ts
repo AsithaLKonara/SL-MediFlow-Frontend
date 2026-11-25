@@ -4,7 +4,8 @@ import {
   getSyrupPerMlPrice,
   calculateSyrupLineItem,
   calculateStockUnits,
-  calculateDispenseQuantity
+  calculateDispenseQuantity,
+  formatMedicationUnitPrice
 } from "./prescriptionUtils.js";
 
 console.log("=== Running Frontend Prescription & Syrup Calculation Unit Tests ===\n");
@@ -15,10 +16,15 @@ assert.equal(isSyrupMedication({ form: "Syrup" }), true, "Form 'Syrup' must be r
 assert.equal(isSyrupMedication({ form: "syrup" }), true, "Lowercase 'syrup' must be recognized");
 assert.equal(isSyrupMedication({ form: "Suspension" }), true, "Form 'Suspension' must be recognized");
 assert.equal(isSyrupMedication({ form: "Liquid" }), true, "Form 'Liquid' must be recognized");
-assert.equal(isSyrupMedication({ doseUnit: "ml" }), true, "Dose unit 'ml' must be recognized");
-assert.equal(isSyrupMedication({ doseUnit: "ML" }), true, "Dose unit 'ML' must be recognized");
+assert.equal(isSyrupMedication({ doseUnit: "ml" }), true, "Dose unit 'ml' with unspecified form/unit returns true");
 assert.equal(isSyrupMedication({ unit: "Bottle", packSize: 60 }), true, "Bottle with packSize > 1 recognized as syrup");
+
+// CRITICAL SOLID FORMULATION INVARIANTS: Tablets/Capsules must NEVER be classified as syrup
 assert.equal(isSyrupMedication({ form: "Tablet", unit: "Tablet", packSize: 1 }), false, "Tablet must not be recognized as syrup");
+assert.equal(isSyrupMedication({ form: "Tablet", doseUnit: "ml" }), false, "Tablet with doseUnit ml must NEVER be recognized as syrup");
+assert.equal(isSyrupMedication({ form: "Capsule", doseUnit: "ml" }), false, "Capsule with doseUnit ml must NEVER be recognized as syrup");
+assert.equal(isSyrupMedication({ unit: "Tablet", doseUnit: "ml" }), false, "unit 'Tablet' with doseUnit ml must NEVER be recognized as syrup");
+assert.equal(isSyrupMedication({ form: "Cream", unit: "Tube" }), false, "Cream/Tube must not be syrup");
 assert.equal(isSyrupMedication({ unit: "Bottle", packSize: 1 }), false, "Bottle with packSize=1 is not syrup");
 console.log("✔ PASS: isSyrupMedication detection rules.\n");
 
@@ -62,6 +68,15 @@ assert.equal(calculateDispenseQuantity({ frequency: "TDS", dosageAmount: "5", du
 assert.equal(calculateDispenseQuantity({ frequency: "BD", dosageAmount: "2.5", duration: "7 days" }), 35, "2.5ml BD for 7 days = 35 ml");
 assert.equal(calculateDispenseQuantity({ frequency: "OD", dosageAmount: "10", duration: "10 days", quantity: 50 }), 50, "Explicit quantity 50 overrides auto-calc 100");
 console.log("✔ PASS: calculateDispenseQuantity clinical rules.\n");
+
+// 6. formatMedicationUnitPrice test
+console.log("Test 6: formatMedicationUnitPrice formatting");
+assert.equal(formatMedicationUnitPrice(15, "Tablet", false), "LKR 15.00 / tab");
+assert.equal(formatMedicationUnitPrice(35, "Capsule", false), "LKR 35.00 / cap");
+assert.equal(formatMedicationUnitPrice(4, "Bottle", true), "LKR 4.00 / ml");
+assert.equal(formatMedicationUnitPrice(0, "Tablet", false), "Price Not Set");
+assert.equal(formatMedicationUnitPrice(-5, "Tablet", false), "Price Not Set");
+console.log("✔ PASS: formatMedicationUnitPrice formatting.\n");
 
 console.log("🎉 ALL FRONTEND PRESCRIPTION & SYRUP UNIT TESTS PASSED!\n");
 process.exit(0);
