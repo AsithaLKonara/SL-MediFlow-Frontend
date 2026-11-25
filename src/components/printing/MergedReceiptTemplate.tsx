@@ -282,7 +282,24 @@ export const MergedReceiptTemplate = React.forwardRef<HTMLDivElement, MergedRece
 
               {/* Items Table - Strict: Hides per-medicine unit price */}
               {receiptData.items && receiptData.items.length > 0 && (() => {
-                const medItems = receiptData.items.filter(isMedicineItem);
+                const seen = new Set<string>();
+                const deduplicatedItems: MergedTokenItem[] = [];
+
+                for (const item of receiptData.items) {
+                  const rawDesc = (item.name || item.description || "Service/Item").trim();
+                  const isPharmacy = isMedicineItem(item);
+                  const baseKey = isPharmacy
+                    ? rawDesc.split(" @ ")[0].trim().toLowerCase()
+                    : rawDesc.toLowerCase();
+
+                  if (seen.has(baseKey)) {
+                    continue;
+                  }
+                  seen.add(baseKey);
+                  deduplicatedItems.push(item);
+                }
+
+                const medItems = deduplicatedItems.filter(isMedicineItem);
                 const hasMedicines = medItems.length > 0;
                 const totalMedicines = medItems.reduce(
                   (acc, item) =>
@@ -306,7 +323,7 @@ export const MergedReceiptTemplate = React.forwardRef<HTMLDivElement, MergedRece
                           </tr>
                         </thead>
                         <tbody>
-                          {receiptData.items.map((item, idx) => {
+                          {deduplicatedItems.map((item, idx) => {
                             const desc = item.name || item.description || "Service/Item";
                             const qty = item.isSyrup && item.syrupVolumeMl
                               ? `${item.syrupVolumeMl} ml`

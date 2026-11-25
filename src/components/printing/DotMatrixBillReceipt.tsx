@@ -87,7 +87,29 @@ export const DotMatrixBillReceipt = React.forwardRef<HTMLDivElement, DotMatrixBi
       return true;
     };
 
-    const medItems = (receiptData.items || []).filter(isMedicineItem);
+    // Deduplicate items defensively: eliminates duplicate pharmacy lines (e.g. cart item "Acifree - 60 ml" vs backend invoice "Acifree - 60 ml @ LKR 6.67/ml")
+    const deduplicatedItems = React.useMemo(() => {
+      const seen = new Set<string>();
+      const result: DotMatrixBillItem[] = [];
+
+      for (const item of (receiptData.items || [])) {
+        const rawDesc = (item.name || item.description || "Service/Item").trim();
+        const isPharmacy = isMedicineItem(item);
+        // Normalize pharmacy item keys by stripping unit-price and dosage suffixes
+        const baseKey = isPharmacy
+          ? rawDesc.split(" @ ")[0].trim().toLowerCase()
+          : rawDesc.toLowerCase();
+
+        if (seen.has(baseKey)) {
+          continue;
+        }
+        seen.add(baseKey);
+        result.push(item);
+      }
+      return result;
+    }, [receiptData.items]);
+
+    const medItems = deduplicatedItems.filter(isMedicineItem);
     const hasMedicines = medItems.length > 0;
     const totalMedicines = medItems.reduce(
       (acc, item) =>
@@ -229,7 +251,7 @@ export const DotMatrixBillReceipt = React.forwardRef<HTMLDivElement, DotMatrixBi
                 </tr>
               </thead>
               <tbody>
-                {(receiptData.items || []).map((item, idx) => {
+                {deduplicatedItems.map((item, idx) => {
                   const desc = item.name || item.description || "Service/Item";
                   const qty = item.isSyrup && item.syrupVolumeMl
                     ? `${item.syrupVolumeMl} ml`

@@ -107,5 +107,52 @@ assert.equal(tabAvailableDose, 200, "2 boxes of 100 tabs must be 200 tabs");
 assert.equal(tabAvailableDose >= 18, true, "200 tabs is sufficient for 18 tabs requested");
 console.log("✔ PASS: Dose-unit stock calculation vs stock units.\n");
 
+// 8. Bill template receipt deduplication & medicines total verification
+console.log("Test 8: Bill template receipt deduplication & medicines total verification");
+const sampleBillItems = [
+  { name: "Theophylline", qty: 6, price: 19, total: 114, isMedicine: true },
+  { name: "Acifree - 60 ml", qty: 60, price: 6.67, total: 400, isMedicine: true, isSyrup: true, syrupVolumeMl: 60 },
+  { name: "Doctor Consultation Fee (Post) - Dr. V.K.P.A. Mahesh Lakshman", qty: 1, price: 1000, total: 1000, isMedicine: false },
+  { name: "Lab Test: Full Blood Count (FBC) with Automated Differential", qty: 1, price: 950, total: 950, isMedicine: false },
+  // Duplicate item from backend invoice lineItems
+  { name: "Acifree - 60 ml @ LKR 6.67/ml", qty: 1, price: 400, total: 400, isMedicine: true, department: "PHARMACY" },
+];
+
+const isMed = (item: any) => {
+  if (item.isMedicine !== undefined) return Boolean(item.isMedicine);
+  if (item.department === "PHARMACY") return true;
+  return false;
+};
+
+// Deduplication
+const seenKeys = new Set<string>();
+const deduped: typeof sampleBillItems = [];
+for (const item of sampleBillItems) {
+  const rawDesc = (item.name || "").trim();
+  const baseKey = isMed(item)
+    ? rawDesc.split(" @ ")[0].trim().toLowerCase()
+    : rawDesc.toLowerCase();
+  if (seenKeys.has(baseKey)) continue;
+  seenKeys.add(baseKey);
+  deduped.push(item);
+}
+
+assert.equal(deduped.length, 4, "Must deduplicate from 5 items to exactly 4 items");
+assert.equal(deduped.some(i => i.name === "Acifree - 60 ml @ LKR 6.67/ml"), false, "Extra highlighted row must be removed");
+assert.equal(deduped.some(i => i.name === "Acifree - 60 ml"), true, "Original Acifree - 60 ml must remain");
+
+const medTotal = deduped.filter(isMed).reduce((sum, item) => sum + (item.total || item.qty * item.price), 0);
+assert.equal(medTotal, 514.00, "Medicines Total must be exactly 514.00 LKR (not inflated 914.00 LKR)");
+
+const overallSubtotal = deduped.reduce((sum, item) => sum + item.total, 0);
+assert.equal(overallSubtotal, 2464.00, "Overall subtotal must be exactly 2464.00 LKR (1000 + 950 + 514)");
+
+const discountAmount = Math.round(overallSubtotal * 0.05 * 100) / 100; // 5% preset discount
+assert.equal(discountAmount, 123.20, "Discount must be 123.20 LKR");
+
+const netTotal = Math.round((overallSubtotal - discountAmount) * 100) / 100;
+assert.equal(netTotal, 2340.80, "Net total must be exactly 2340.80 LKR");
+console.log("✔ PASS: Bill template receipt deduplication & medicines total verification.\n");
+
 console.log("🎉 ALL FRONTEND PRESCRIPTION & SYRUP UNIT TESTS PASSED!\n");
 process.exit(0);

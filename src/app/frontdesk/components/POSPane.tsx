@@ -1831,6 +1831,19 @@ export function POSPane() {
                   }
 
                   try {
+                    const isLineItemDuplicate = (ci: any, li: any) => {
+                      if (ci.name === li.description) return true;
+                      if (li.department === "PHARMACY" || ci.department === "PHARMACY" || ci.isMedicine) {
+                        const cleanCi = ci.name.split(" @ ")[0].trim().toLowerCase();
+                        const cleanLi = (li.description || "").split(" @ ")[0].trim().toLowerCase();
+                        if (cleanCi === cleanLi) return true;
+                        const baseCi = cleanCi.split(" - ")[0].trim();
+                        const baseLi = cleanLi.split(" - ")[0].trim();
+                        if (baseCi && baseLi && baseCi === baseLi) return true;
+                      }
+                      return false;
+                    };
+
                     let combinedItems = cart.map(item => ({
                       name: item.isSyrup && item.syrupVolumeMl
                         ? `${item.name} - ${item.syrupVolumeMl} ml`
@@ -2151,7 +2164,7 @@ export function POSPane() {
                             createdInvoiceId = saleData.data.invoice.id;
                             receiptId = saleData.data.bookingReference || saleData.data.invoice.id;
                             saleData.data.invoice.lineItems?.forEach((li: any) => {
-                              if (!combinedItems.some(ci => ci.name === li.description)) {
+                              if (!combinedItems.some(ci => isLineItemDuplicate(ci, li))) {
                                 combinedItems.push({
                                   name: li.description,
                                   qty: li.quantity,
@@ -2209,7 +2222,7 @@ export function POSPane() {
                             }
                             if (responseData.invoice?.lineItems) {
                               responseData.invoice.lineItems.forEach((li: any) => {
-                                if (!combinedItems.some(ci => ci.name === li.description)) {
+                                if (!combinedItems.some(ci => isLineItemDuplicate(ci, li))) {
                                   combinedItems.push({
                                     name: li.description,
                                     qty: li.quantity,
@@ -2251,7 +2264,7 @@ export function POSPane() {
                           receiptId = pendingAppointmentPayload?.bookingReference || pendingTokenPayload?.refNo || createdInvoiceId || responseData.invoiceId || responseData.invoice?.id || responseData.id || receiptId;
                           if (responseData.invoice?.lineItems) {
                             responseData.invoice.lineItems.forEach((li: any) => {
-                              if (!combinedItems.some(ci => ci.name === li.description)) {
+                              if (!combinedItems.some(ci => isLineItemDuplicate(ci, li))) {
                                 combinedItems.push({
                                   name: li.description,
                                   qty: li.quantity,
