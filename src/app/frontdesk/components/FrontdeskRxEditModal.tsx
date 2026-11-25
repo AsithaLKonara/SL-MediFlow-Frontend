@@ -377,6 +377,7 @@ export function FrontdeskRxEditModal({
           unit: item.medicine?.unit,
           packSize,
           isSyrup: true,
+          bottlePrice,
           syrupVolumeMl: lineItem.volumeMl,
           syrupPricePerMl: lineItem.pricePerMl,
           syrupLineTotal: lineItem.lineTotal,

@@ -533,13 +533,14 @@ export function POSPane() {
       if (item.id !== id) return item;
       if (item.isSyrup) {
         const packSize = item.packSize && item.packSize > 0 ? item.packSize : 60;
-        const bottlePrice = item.syrupPricePerMl && item.packSize
+        const bottlePrice = item.bottlePrice ?? (item.syrupPricePerMl && item.packSize
           ? Number((item.syrupPricePerMl * item.packSize).toFixed(2))
-          : (item.price && item.packSize ? Number((item.price * item.packSize).toFixed(2)) : item.price);
+          : (item.price && item.packSize ? Number((item.price * item.packSize).toFixed(2)) : item.price));
         const syrupLine = calculateSyrupLineItem(clamped, bottlePrice, packSize);
         return {
           ...item,
           qty: clamped,
+          bottlePrice,
           syrupVolumeMl: clamped,
           syrupPricePerMl: syrupLine.pricePerMl,
           syrupLineTotal: syrupLine.lineTotal

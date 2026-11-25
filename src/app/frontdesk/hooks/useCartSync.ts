@@ -18,6 +18,7 @@ export type CartItem = {
   isNewAddition?: boolean;
   /** Syrup/liquid pricing fields */
   isSyrup?: boolean;
+  bottlePrice?: number;
   syrupVolumeMl?: number;
   syrupPricePerMl?: number;
   syrupLineTotal?: number;

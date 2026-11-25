@@ -148,7 +148,8 @@ export default function SuperAdminInventoryPage() {
           unit: editingItem.unit,
           packSize: editingItem.packSize ? Number(editingItem.packSize) : undefined,
           reorderLevel: editingItem.reorderLevel,
-          barcode: editingItem.barcode
+          barcode: editingItem.barcode,
+          retailPrice: editingItem.unitPrice !== undefined ? Number(editingItem.unitPrice) : undefined
         })
       });
       const data = await res.json();
@@ -977,27 +978,56 @@ export default function SuperAdminInventoryPage() {
               {(() => {
                 const isSyrup = ["Syrup", "Suspension", "Liquid"].includes(editingItem.form || "") || editingItem.unit === "Bottle";
                 return (
-                  <div className="grid grid-cols-2 gap-3">
+                  <>
+                    <div className="grid grid-cols-2 gap-3">
+                      <div className="grid gap-2">
+                        <Label>
+                          {isSyrup ? "Bottle Volume (ml)" : "Pack Size"}
+                          <span className="ml-1 text-xs text-muted-foreground">
+                            {isSyrup ? "(ml per bottle)" : "(dose units per stock unit)"}
+                          </span>
+                        </Label>
+                        <Input 
+                          type="number" 
+                          min="1" 
+                          placeholder={isSyrup ? "e.g. 100 for 100ml bottle" : "e.g. 60"} 
+                          value={editingItem.packSize ?? 1} 
+                          onChange={e => setEditingItem({...editingItem, packSize: parseInt(e.target.value) || 1})} 
+                        />
+                      </div>
+                      <div className="grid gap-2">
+                        <Label>Reorder Level</Label>
+                        <Input type="number" value={editingItem.reorderLevel} onChange={e => setEditingItem({...editingItem, reorderLevel: e.target.value})} />
+                      </div>
+                    </div>
+
                     <div className="grid gap-2">
-                      <Label>
-                        {isSyrup ? "Bottle Volume (ml)" : "Pack Size"}
-                        <span className="ml-1 text-xs text-muted-foreground">
-                          {isSyrup ? "(ml per bottle)" : "(dose units per stock unit)"}
-                        </span>
-                      </Label>
-                      <Input 
-                        type="number" 
-                        min="1" 
-                        placeholder={isSyrup ? "e.g. 100 for 100ml bottle" : "e.g. 60"} 
-                        value={editingItem.packSize ?? 1} 
-                        onChange={e => setEditingItem({...editingItem, packSize: parseInt(e.target.value) || 1})} 
+                      <div className="flex items-center justify-between">
+                        <Label>
+                          {isSyrup ? "Bottle Retail Price (Rs.)" : "Retail Price (Rs.)"}
+                          <span className="ml-1 text-xs text-muted-foreground">
+                            {isSyrup ? "(Full bottle price)" : `(Per single ${editingItem.unit || 'unit'})`}
+                          </span>
+                        </Label>
+                        {isSyrup && Number(editingItem.unitPrice || 0) > 0 && (
+                          <Badge variant="outline" className="text-[11px] font-mono text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/30 border-emerald-300">
+                            Rs. {(Number(editingItem.unitPrice || 0) / (editingItem.packSize || 1)).toFixed(2)} / ml
+                          </Badge>
+                        )}
+                      </div>
+                      <Input
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        placeholder="0.00"
+                        value={editingItem.unitPrice ?? ""}
+                        onChange={e => setEditingItem({...editingItem, unitPrice: parseFloat(e.target.value) || 0})}
                       />
+                      <p className="text-[11px] text-muted-foreground">
+                        Updating this price applies forward-only to active stock batches and preserves historical audit records.
+                      </p>
                     </div>
-                    <div className="grid gap-2">
-                      <Label>Reorder Level</Label>
-                      <Input type="number" value={editingItem.reorderLevel} onChange={e => setEditingItem({...editingItem, reorderLevel: e.target.value})} />
-                    </div>
-                  </div>
+                  </>
                 );
               })()}
             </div>

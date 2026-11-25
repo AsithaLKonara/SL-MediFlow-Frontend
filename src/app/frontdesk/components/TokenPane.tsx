@@ -657,6 +657,7 @@ export function TokenPane() {
           unit: item.medicine?.unit,
           packSize,
           isSyrup: syrup,
+          bottlePrice: syrup ? bottlePrice : undefined,
           syrupVolumeMl: syrup ? volumeMl : undefined,
           syrupPricePerMl: syrup && syrupLine ? syrupLine.pricePerMl : undefined,
           syrupLineTotal: syrup && syrupLine ? syrupLine.lineTotal : undefined,
