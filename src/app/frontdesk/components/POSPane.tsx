@@ -23,7 +23,7 @@ import { useAuth } from "@/components/providers/AuthProvider";
 import { POSHistoryModal } from "./POSHistoryModal";
 import { CashoutModal } from "./CashoutModal";
 import POSAddServicesModal from "./POSAddServicesModal";
-import { calculateDispenseQuantity, calculateStockUnits, isSyrupMedication, getSyrupPerMlPrice, calculateSyrupLineItem } from "@/lib/prescriptionUtils";
+import { calculateDispenseQuantity, calculateStockUnits, isSyrupMedication, getSyrupPerMlPrice, calculateSyrupLineItem, formatMedicationUnitPrice } from "@/lib/prescriptionUtils";
 import { useCallback } from "react";
 import { openCashDrawer } from "@/lib/cashDrawer";
 import { triggerPrinterAutoCut } from "@/lib/printerAutoCut";
@@ -532,14 +532,17 @@ export function POSPane() {
     setCart(prev => prev.map(item => {
       if (item.id !== id) return item;
       if (item.isSyrup) {
-        const pricePerMl = item.syrupPricePerMl ?? item.price;
-        const lineTotal = Number((clamped * pricePerMl).toFixed(2));
+        const packSize = item.packSize && item.packSize > 0 ? item.packSize : 60;
+        const bottlePrice = item.syrupPricePerMl && item.packSize
+          ? Number((item.syrupPricePerMl * item.packSize).toFixed(2))
+          : (item.price && item.packSize ? Number((item.price * item.packSize).toFixed(2)) : item.price);
+        const syrupLine = calculateSyrupLineItem(clamped, bottlePrice, packSize);
         return {
           ...item,
           qty: clamped,
           syrupVolumeMl: clamped,
-          syrupPricePerMl: pricePerMl,
-          syrupLineTotal: lineTotal
+          syrupPricePerMl: syrupLine.pricePerMl,
+          syrupLineTotal: syrupLine.lineTotal
         };
       }
       return { ...item, qty: clamped };
@@ -1219,7 +1222,9 @@ export function POSPane() {
                   <TableCell className="text-right">
                     {item.isSyrup && item.syrupPricePerMl != null
                       ? `LKR ${item.syrupPricePerMl.toFixed(2)}/ml`
-                      : `LKR ${item.price.toFixed(2)}`}
+                      : (item.unit && item.isMedicine !== false
+                          ? formatMedicationUnitPrice(item.price, item.unit, false, true)
+                          : `LKR ${item.price.toFixed(2)}`)}
                   </TableCell>
                   <TableCell className="text-right font-medium">
                     {item.isSyrup && item.syrupLineTotal != null

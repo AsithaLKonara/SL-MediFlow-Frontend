@@ -51,6 +51,11 @@ assert.equal(line2.lineTotal, 375.0, "75 ml @ 5.00 = 375.00 LKR");
 
 const line3 = calculateSyrupLineItem(100, 600, 100);
 assert.equal(line3.lineTotal, 600.0, "100 ml of 100ml bottle @ 600 = 600.00 LKR");
+
+// Exact proportional test for 15 ml of 400 LKR / 60 ml bottle (must be 100.00, not 100.05)
+const line4 = calculateSyrupLineItem(15, 400, 60);
+assert.equal(line4.lineTotal, 100.0, "15 ml of 400 LKR / 60 ml bottle must be exactly 100.00 LKR");
+assert.equal(line4.pricePerMl, 6.67, "pricePerMl is 6.67");
 console.log("✔ PASS: calculateSyrupLineItem proportional totals.\n");
 
 // 4. calculateStockUnits returns exact ml for syrup and stock units for solids
@@ -76,8 +81,11 @@ console.log("✔ PASS: calculateDispenseQuantity clinical rules.\n");
 // 6. formatMedicationUnitPrice test
 console.log("Test 6: formatMedicationUnitPrice formatting");
 assert.equal(formatMedicationUnitPrice(15, "Tablet", false), "LKR 15.00 / tab");
+assert.equal(formatMedicationUnitPrice(15, "Tablet", false, true), "LKR 15.00/tab");
 assert.equal(formatMedicationUnitPrice(35, "Capsule", false), "LKR 35.00 / cap");
+assert.equal(formatMedicationUnitPrice(35, "Capsule", false, true), "LKR 35.00/cap");
 assert.equal(formatMedicationUnitPrice(4, "Bottle", true), "LKR 4.00 / ml");
+assert.equal(formatMedicationUnitPrice(4, "Bottle", true, true), "LKR 4.00/ml");
 assert.equal(formatMedicationUnitPrice(0, "Tablet", false), "Price Not Set");
 assert.equal(formatMedicationUnitPrice(-5, "Tablet", false), "Price Not Set");
 console.log("✔ PASS: formatMedicationUnitPrice formatting.\n");

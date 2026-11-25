@@ -234,21 +234,23 @@ export function getSyrupPerMlPrice(bottlePrice: number, packSize: number): numbe
 
 /**
  * Formats a clean unit price label for any medication.
- * - For syrups: "LKR 4.00 / ml"
- * - For tablets/capsules/units: "LKR 15.00 / tab", "LKR 35.00 / cap", etc.
+ * - For syrups: "LKR 4.00 / ml" (or "LKR 4.00/ml" if compact)
+ * - For tablets/capsules/units: "LKR 15.00 / tab" (or "LKR 15.00/tab" if compact)
  */
 export function formatMedicationUnitPrice(
   price: number,
   unit?: string | null,
-  isSyrup: boolean = false
+  isSyrup: boolean = false,
+  compact: boolean = false
 ): string {
   if (price <= 0) return "Price Not Set";
+  const slash = compact ? "/" : " / ";
   if (isSyrup) {
-    return `LKR ${price.toFixed(2)} / ml`;
+    return `LKR ${price.toFixed(2)}${slash}ml`;
   }
   const cleanUnit = (unit || "unit").trim().toLowerCase().replace(/s$/, "");
   const shortUnit = cleanUnit === "tablet" ? "tab" : cleanUnit === "capsule" ? "cap" : cleanUnit;
-  return `LKR ${price.toFixed(2)} / ${shortUnit}`;
+  return `LKR ${price.toFixed(2)}${slash}${shortUnit}`;
 }
 
 /**
@@ -265,7 +267,11 @@ export function calculateSyrupLineItem(
   packSize: number
 ): SyrupLineItem {
   const pricePerMl = getSyrupPerMlPrice(bottlePrice, packSize);
-  const lineTotal = Number((volumeMl * pricePerMl).toFixed(2));
+  // Calculate lineTotal using unrounded proportional formula to avoid rounding drift:
+  // e.g. 15ml of 60ml bottle @ 400 LKR = (15 * 400) / 60 = 100.00 LKR (not 100.05 LKR!)
+  const lineTotal = packSize > 0
+    ? Number(((volumeMl * bottlePrice) / packSize).toFixed(2))
+    : Number((volumeMl * pricePerMl).toFixed(2));
   return {
     volumeMl,
     pricePerMl,
