@@ -1,6 +1,7 @@
 import React from "react";
 import Barcode from "react-barcode";
 import { get10DigitBarcode } from "@/lib/barcode";
+import { formatAgeDisplay, formatAgePill } from "@/lib/patientAgeUtils";
 
 export interface ThermalTokenItem {
   id?: string;
@@ -41,20 +42,36 @@ export const TokenThermalReceipt = React.forwardRef<HTMLDivElement, TokenThermal
 
     return (
       <div className={forceVisible ? "block" : "hidden"}>
-        <div ref={ref} id="thermal-token-receipt-root" className="w-[290px] mx-auto box-border text-black font-sans leading-tight">
+        <div ref={ref} id="thermal-token-receipt-root" className="w-[290px] mx-auto box-border text-black font-sans leading-tight print:w-[290px]">
           <style
             dangerouslySetInnerHTML={{
               __html: `
             @media print {
               @page {
                 size: 80mm auto;
-                margin: 1.5mm 2mm 6mm 2mm;
+                margin: 0mm 2mm 5mm 2mm;
               }
-              body {
-                -webkit-print-color-adjust: exact;
-                print-color-adjust: exact;
-                background: #ffffff;
-                margin: 0;
+              html, body {
+                width: 80mm !important;
+                min-width: 80mm !important;
+                max-width: 80mm !important;
+                height: auto !important;
+                min-height: auto !important;
+                max-height: none !important;
+                overflow: visible !important;
+                margin: 0 !important;
+                padding: 0 !important;
+                background: #ffffff !important;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+              }
+              #thermal-token-receipt-root {
+                width: 290px !important;
+                max-width: 290px !important;
+                height: auto !important;
+                overflow: visible !important;
+                page-break-inside: avoid !important;
+                break-inside: avoid !important;
               }
             }
           `,
@@ -148,8 +165,15 @@ export const TokenThermalReceipt = React.forwardRef<HTMLDivElement, TokenThermal
                       <span className="font-bold">Patient:</span>
                       <span className="text-right max-w-[170px] truncate">
                         {token.patientName}
-                        {token.patientAge ? ` (${token.patientAge}y)` : ""}
+                        {token.patientAge ? formatAgePill(token.patientAge) : ""}
                       </span>
+                    </div>
+                  )}
+
+                  {token.patientAge && (
+                    <div className="flex justify-between items-start">
+                      <span className="font-bold">Age:</span>
+                      <span className="text-right font-semibold">{formatAgeDisplay(token.patientAge)}</span>
                     </div>
                   )}
 

@@ -240,7 +240,12 @@ function RefundManagementContent() {
           </p>
         </div>
 
-        <Button onClick={() => setIsCreateOpen(true)} className="gap-2">
+        <Button
+          id="btn-issue-new-refund"
+          data-testid="btn-issue-new-refund"
+          onClick={() => setIsCreateOpen(true)}
+          className="gap-2 bg-red-600 hover:bg-red-500 active:bg-red-700 text-white font-bold border border-red-500 shadow-md shadow-red-950/30 transition-all cursor-pointer"
+        >
           <Plus className="w-4 h-4" /> Issue New Refund
         </Button>
       </div>
@@ -494,7 +499,13 @@ function RefundManagementContent() {
             <Button variant="outline" onClick={() => setIsCreateOpen(false)} disabled={submitting}>
               Cancel
             </Button>
-            <Button onClick={handleProcessRefund} disabled={submitting || !selectedInvoice}>
+            <Button
+              id="btn-confirm-process-refund"
+              data-testid="btn-confirm-process-refund"
+              onClick={handleProcessRefund}
+              disabled={submitting || !selectedInvoice}
+              className="bg-red-600 hover:bg-red-500 active:bg-red-700 text-white font-bold border border-red-500 shadow-md shadow-red-950/30 transition-all cursor-pointer"
+            >
               {submitting ? "Processing..." : "Confirm & Print Voucher"}
             </Button>
           </DialogFooter>

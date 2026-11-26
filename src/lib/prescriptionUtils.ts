@@ -1,3 +1,20 @@
+// ─── Syrup / Liquid Pricing Types ────────────────────────────────────────────
+
+export interface SyrupLineItem {
+  /** Total volume to dispense in ml */
+  volumeMl: number;
+  /** Price per ml, e.g. 5.00 */
+  pricePerMl: number;
+  /** Proportional line total = volumeMl * pricePerMl */
+  lineTotal: number;
+  /** Human-readable quantity label, e.g. "25 ml" */
+  qtyLabel: string;
+  /** Human-readable unit price label, e.g. "LKR 5.00 / ml" */
+  unitPriceLabel: string;
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+
 export interface RxQuantityInput {
   dispenseQty?: number | null;
   quantity?: number | null;
@@ -63,7 +80,14 @@ export function calculateDispenseQuantity(item: RxQuantityInput): number {
     if (!isNaN(parsed) && parsed > 0) timesPerDay = parsed;
   }
 
-  if (freq === "OD" || freq === "ONCE DAILY") {
+  if (
+    freq === "OD" ||
+    freq === "ONCE DAILY" ||
+    freq === "MANE" ||
+    freq === "MORNING" ||
+    freq === "NOCTE" ||
+    freq === "NIGHT"
+  ) {
     timesPerDay = 1;
   } else if (freq === "BD" || freq === "BID" || freq === "TWICE DAILY") {
     timesPerDay = 2;
@@ -93,22 +117,40 @@ export function calculateDispenseQuantity(item: RxQuantityInput): number {
  * Converts dose-unit quantity (e.g. ml, g, tablets) to stock-unit quantity
  * (e.g. bottles, tubes, strips) using packSize.
  *
- * Examples:
- *   75ml syrup ÷ 60ml/bottle = 2 bottles (ceil)
- *   30g cream ÷ 30g/tube    = 1 tube
+ * For LIQUID/SYRUP medications (detected by isSyrupMedication), this returns
+ * the exact ml volume (doseUnits) WITHOUT ceiling-to-bottle conversion so that
+ * downstream billing can apply per-ml pricing.  Non-liquid medications retain
+ * the original Math.ceil(doseUnits / packSize) behaviour.
+ *
+ * Examples (non-syrup):
  *   14 tablets ÷ 1/tablet   = 14 tablets (no change)
+ *   30g cream  ÷ 30g/tube   = 1 tube
+ *
+ * Examples (syrup – exact ml returned):
+ *   25ml syrup (60ml bottle) → 25   (not Math.ceil(25/60) = 1 bottle)
+ *   75ml syrup (60ml bottle) → 75   (not Math.ceil(75/60) = 2 bottles)
  *
  * @param doseUnits  - Total dose units calculated by calculateDispenseQuantity
  * @param packSize   - How many dose units per stock unit (from Medicine.packSize)
  * @param unit       - Stock unit label (Tablet, Bottle, Tube, Strip, etc.)
- * @returns          - Number of stock units to dispense (always >= 1 if doseUnits > 0)
+ * @param form       - Medicine form field (Syrup, Suspension, Liquid, …)
+ * @param doseUnit   - Prescribed dose unit (ml, tablet, …)
+ * @returns          - For syrups: exact ml; for others: stock units (always >= 1 if doseUnits > 0)
  */
 export function calculateStockUnits(
   doseUnits: number,
   packSize: number = 1,
-  unit?: string | null
+  unit?: string | null,
+  form?: string | null,
+  doseUnit?: string | null
 ): number {
   if (!doseUnits || doseUnits <= 0) return 0;
+
+  // Syrup path: return exact ml, do NOT ceil to bottles
+  if (isSyrupMedication({ form, unit, doseUnit, packSize })) {
+    return doseUnits;
+  }
+
   // For discrete units (Tablet, Capsule), packSize=1 so doseUnits === stockUnits
   const effectivePackSize = packSize > 0 ? packSize : 1;
   return Math.ceil(doseUnits / effectivePackSize);
@@ -124,4 +166,117 @@ export function formatDispenseLabel(stockUnits: number, unit?: string | null): s
   // Avoid double-s for units already ending in 's'
   if (u.toLowerCase().endsWith("s")) return `${stockUnits} ${u}`;
   return `${stockUnits} ${u}s`;
+}
+
+// ─── Syrup / Liquid Pricing Helpers ──────────────────────────────────────────
+
+/**
+ * Detects whether a prescription item represents a liquid/syrup formulation
+ * that should be priced per-millilitre rather than per whole bottle.
+ *
+ * Invariants:
+ *  1. SOLID / DISCRETE FORMULATION HARD EXCLUSION:
+ *     Tablets, capsules, pills, strips, tubes, creams, ointments, gels, suppositories,
+ *     patches, sachets, inhalers, and drops must NEVER be treated as syrups, even if
+ *     the doseUnit happens to be 'ml'.
+ *  2. TRUE LIQUID QUALIFICATION:
+ *     Only medicines whose form is explicitly Syrup, Suspension, Liquid, Elixir,
+ *     or Oral Solution, OR whose stock unit is "Bottle" with packSize > 1 (excluding drops),
+ *     qualify as syrup.
+ */
+export function isSyrupMedication(item: {
+  form?: string | null;
+  unit?: string | null;
+  doseUnit?: string | null;
+  packSize?: number | null;
+}): boolean {
+  const form = (item.form ?? "").trim().toLowerCase();
+  const unit = (item.unit ?? "").trim().toLowerCase();
+
+  // 1. HARD EXCLUSION: If form or unit indicates a solid or discrete formulation, NEVER treat as syrup
+  const solidKeywords = [
+    "tablet", "tab", "capsule", "cap", "pill", "strip",
+    "tube", "cream", "ointment", "gel", "suppository",
+    "patch", "sachet", "inhaler", "drop"
+  ];
+  if (solidKeywords.some(kw => form.includes(kw) || unit.includes(kw))) {
+    return false;
+  }
+
+  // 2. TRUE LIQUID FORMS
+  if (["syrup", "suspension", "liquid", "oral solution", "elixir"].some(l => form.includes(l))) {
+    return true;
+  }
+
+  // 3. Stock unit is Bottle with packSize > 1 (e.g. 60ml, 100ml, 120ml bottles)
+  const packSize = item.packSize ?? 1;
+  if (unit === "bottle" && packSize > 1) {
+    return true;
+  }
+
+  // 4. Fallback: only if form and unit are completely unspecified AND doseUnit is explicitly "ml"
+  const doseUnit = (item.doseUnit ?? "").trim().toLowerCase();
+  if (!form && !unit && doseUnit === "ml") {
+    return true;
+  }
+
+  return false;
+}
+
+/**
+ * Returns the per-ml price rounded to 2 dp.
+ * e.g. bottlePrice=300, packSize=60 → 5.00
+ */
+export function getSyrupPerMlPrice(bottlePrice: number, packSize: number): number {
+  if (!packSize || packSize <= 0) return 0;
+  return Number((bottlePrice / packSize).toFixed(2));
+}
+
+/**
+ * Formats a clean unit price label for any medication.
+ * - For syrups: "LKR 4.00 / ml" (or "LKR 4.00/ml" if compact)
+ * - For tablets/capsules/units: "LKR 15.00 / tab" (or "LKR 15.00/tab" if compact)
+ */
+export function formatMedicationUnitPrice(
+  price: number,
+  unit?: string | null,
+  isSyrup: boolean = false,
+  compact: boolean = false
+): string {
+  if (price <= 0) return "Price Not Set";
+  const slash = compact ? "/" : " / ";
+  if (isSyrup) {
+    return `LKR ${price.toFixed(2)}${slash}ml`;
+  }
+  const cleanUnit = (unit || "unit").trim().toLowerCase().replace(/s$/, "");
+  const shortUnit = cleanUnit === "tablet" ? "tab" : cleanUnit === "capsule" ? "cap" : cleanUnit;
+  return `LKR ${price.toFixed(2)}${slash}${shortUnit}`;
+}
+
+/**
+ * Builds a full syrup line item for display and billing.
+ *
+ * @param volumeMl     - Total ml to dispense (from calculateDispenseQuantity)
+ * @param bottlePrice  - Retail price per bottle (stock unit)
+ * @param packSize     - ml per bottle (Medicine.packSize)
+ * @returns SyrupLineItem with rounded monetary values
+ */
+export function calculateSyrupLineItem(
+  volumeMl: number,
+  bottlePrice: number,
+  packSize: number
+): SyrupLineItem {
+  const pricePerMl = getSyrupPerMlPrice(bottlePrice, packSize);
+  // Calculate lineTotal using unrounded proportional formula to avoid rounding drift:
+  // e.g. 15ml of 60ml bottle @ 400 LKR = (15 * 400) / 60 = 100.00 LKR (not 100.05 LKR!)
+  const lineTotal = packSize > 0
+    ? Number(((volumeMl * bottlePrice) / packSize).toFixed(2))
+    : Number((volumeMl * pricePerMl).toFixed(2));
+  return {
+    volumeMl,
+    pricePerMl,
+    lineTotal,
+    qtyLabel: `${volumeMl} ml`,
+    unitPriceLabel: `LKR ${pricePerMl.toFixed(2)} / ml`,
+  };
 }

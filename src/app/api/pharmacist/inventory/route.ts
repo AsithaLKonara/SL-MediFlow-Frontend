@@ -16,7 +16,9 @@ export async function GET() {
       if (stock > reorderLevel) status = "IN_STOCK";
       else if (stock > 0) status = "LOW_STOCK";
 
-      const firstBatch = med.stockBatches && med.stockBatches.length > 0 ? med.stockBatches[0] : null;
+      const activeBatch = (med.stockBatches || []).find((b: any) => (b.currentQuantity ?? 0) > 0);
+      const displayBatch = activeBatch || (med.stockBatches && med.stockBatches.length > 0 ? med.stockBatches[0] : null);
+      const unitPrice = displayBatch ? displayBatch.unitPrice : (med.retailPrice || 0);
 
       return {
         id: med.id,
@@ -25,8 +27,8 @@ export async function GET() {
         stock,
         reorderLevel,
         unit: med.unit || "Unit",
-        unitPrice: firstBatch ? firstBatch.unitPrice : 0,
-        expiryDate: firstBatch ? firstBatch.expiryDate.split("T")[0] : null,
+        unitPrice,
+        expiryDate: displayBatch?.expiryDate ? displayBatch.expiryDate.split("T")[0] : null,
         status
       };
     });

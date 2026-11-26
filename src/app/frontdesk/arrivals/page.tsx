@@ -58,8 +58,10 @@ export default function EnhancedDoctorArrivalsPage() {
 
   // We are currently using mock data or the real API if available
   useEffect(() => {
-    fetchDoctors();
-  }, [selectedDate]);
+    if (token) {
+      fetchDoctors();
+    }
+  }, [selectedDate, token]);
 
   const fetchDoctors = async (silent = false) => {
     try {
@@ -138,7 +140,7 @@ export default function EnhancedDoctorArrivalsPage() {
           </div>
           <Button 
             variant="outline" 
-            className="w-full md:w-auto bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100 gap-2 font-medium"
+            className="w-full md:w-auto bg-muted/50 border-border text-foreground hover:bg-muted gap-2 font-medium"
             onClick={() => window.open('/frontdesk/customer-display', '_blank')}
           >
             <MonitorPlay className="w-4 h-4 text-primary" />

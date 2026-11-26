@@ -1,25 +1,47 @@
 /**
- * SL MediFlow Native Hardware & Customer Display Facade
- * Coordinates BroadcastChannel customer monitor updates, Window Management API multi-screen placement,
- * local node-print Bridge communication, and Pole Display serialization.
+ * Customer Display & Hardware Bridge Facade for SL MediFlow
+ * Coordinates dual-screen BroadcastChannel sync, Multi-Screen Window Management API,
+ * serial COM port discovery, and physical pole display synchronization.
  */
 
 import {
   poleDisplayService,
-  PoleDisplayConfig,
-  PoleDisplayProtocol,
-  PriceDisplayIndicator,
-  CustomerDisplayState,
+  fetchWithTimeout,
+  type PoleDisplayConfig,
+  type PoleDisplayProtocol,
+  type PriceDisplayIndicator,
 } from './pole-display.service';
 
-export type { CustomerDisplayState, PoleDisplayCustomerItem } from './pole-display.service';
+export const CUSTOMER_DISPLAY_CHANNEL = 'slmediflow_pos_customer_display';
+export const DEFAULT_BRIDGE_URL = 'http://127.0.0.1:18181';
 
-export const CUSTOMER_DISPLAY_CHANNEL = 'slmediflow_customer_display';
+export interface CustomerDisplayCartItem {
+  id: string;
+  name: string;
+  qty: number;
+  price: number;
+}
 
-export interface PrintJobPayload {
-  printer?: string;
-  type: 'raw' | 'text' | 'escpos';
-  data: string; // Base64 payload
+export interface CustomerDisplayState {
+  storeName: string;
+  cashier: string;
+  lastScannedItem?: {
+    name: string;
+    qty: number;
+    priceLkr: number;
+  };
+  itemCount: number;
+  subtotalLkr: number;
+  discountLkr: number;
+  discountLabel?: string;
+  totalLkr: number;
+  amountPaidLkr?: number;
+  changeDueLkr?: number;
+  lankaQrCode?: string;
+  paymentMethod?: 'CASH' | 'CARD' | 'BANK' | 'QR' | string | null;
+  cart?: CustomerDisplayCartItem[];
+  items?: CustomerDisplayCartItem[] | any[];
+  status: 'IDLE' | 'SCANNING' | 'PAYMENT' | 'COMPLETED';
 }
 
 export interface PoleDisplayBridgePayload {
@@ -31,111 +53,123 @@ export interface PoleDisplayBridgePayload {
   data?: string;
 }
 
-export class ThermalPrintBridgeClient {
+export class HardwareBridgeClient {
   private url: string;
 
   constructor(options: { url?: string } = {}) {
-    this.url = (options.url || poleDisplayService.getResolvedBridgeUrl()).replace(/\/+$/, '');
+    this.url = (options.url || DEFAULT_BRIDGE_URL).replace(/\/+$/, '');
   }
 
   async listPrinters(): Promise<Array<{ name: string; isDefault?: boolean }>> {
-    const res = await fetch(`${this.url}/printers`, {
-      method: 'GET',
-      headers: { Accept: 'application/json' },
-      signal: AbortSignal.timeout(2000),
-    });
+    const res = await fetchWithTimeout(
+      `${this.url}/printers`,
+      {
+        method: 'GET',
+        headers: { Accept: 'application/json' },
+      },
+      2000
+    );
     if (!res.ok) throw new Error(`Bridge returned HTTP ${res.status}`);
     const body = await res.json();
+    if (Array.isArray(body)) return body;
     return body.data || body.printers || [];
   }
 
-  async print(payload: PrintJobPayload): Promise<{ success: boolean; message?: string }> {
-    const res = await fetch(`${this.url}/print`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-      signal: AbortSignal.timeout(5000),
-    });
-    if (!res.ok) throw new Error(`Print failed with HTTP ${res.status}`);
-    return await res.json();
-  }
-
-  async openDrawer(pin: 2 | 5 = 2): Promise<{ success: boolean }> {
-    const res = await fetch(`${this.url}/cash-drawer/open`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ pin }),
-      signal: AbortSignal.timeout(3000),
-    });
-    if (!res.ok) throw new Error('Cash drawer kick failed');
-    return await res.json();
-  }
-
-  async sendPoleDisplay(payload: PoleDisplayBridgePayload): Promise<{ success: boolean; message?: string }> {
-    const res = await fetch(`${this.url}/pole-display`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-      signal: AbortSignal.timeout(3000),
-    });
-    if (!res.ok) throw new Error('Pole display command failed');
-    return await res.json();
+  async sendPoleDisplay(
+    payload: PoleDisplayBridgePayload
+  ): Promise<{ success: boolean; message?: string }> {
+    const res = await fetchWithTimeout(
+      `${this.url}/pole-display`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      },
+      3000
+    );
+    if (!res.ok) throw new Error(`Pole display command failed (HTTP ${res.status})`);
+    return await res.json().catch(() => ({ success: true }));
   }
 
   async listSerialPorts(): Promise<string[]> {
+    const fallbackPorts = ['COM1', 'COM2', 'COM3', 'COM4', 'COM5', 'COM6'];
     try {
-      const res = await fetch(`${this.url}/serial/ports`, {
-        method: 'GET',
-        headers: { Accept: 'application/json' },
-        signal: AbortSignal.timeout(2000),
-      });
-      if (!res.ok) return ['COM1', 'COM2', 'COM3', 'COM4'];
+      const res = await fetchWithTimeout(
+        `${this.url}/serial/ports`,
+        {
+          method: 'GET',
+          headers: { Accept: 'application/json' },
+        },
+        2000
+      );
+      if (!res.ok) return fallbackPorts;
       const body = await res.json();
-      const ports = body.ports || body.data;
-      if (Array.isArray(ports) && ports.length > 0) {
-        return ports.map((p: string | { path?: string; name?: string }) =>
-          typeof p === 'string' ? p : p?.path || p?.name || String(p)
-        );
-      }
-      return ['COM1', 'COM2', 'COM3', 'COM4'];
+      const ports = Array.isArray(body) ? body : body.ports || body.data;
+      return Array.isArray(ports) && ports.length > 0 ? ports : fallbackPorts;
     } catch {
-      return ['COM1', 'COM2', 'COM3', 'COM4', 'COM5', 'COM6'];
+      return fallbackPorts;
     }
   }
 }
 
+interface ScreenInfoLike {
+  availLeft: number;
+  availTop: number;
+  availWidth: number;
+  availHeight: number;
+}
+
+interface ScreenDetailsLike {
+  currentScreen: ScreenInfoLike;
+  screens: ScreenInfoLike[];
+}
+
+interface WindowWithScreenDetails extends Window {
+  getScreenDetails?: () => Promise<ScreenDetailsLike>;
+}
+
 class HardwareService {
+  private client: HardwareBridgeClient;
+  private bridgeUrl: string;
   private displayChannel: BroadcastChannel | null = null;
 
-  private getChannel(): BroadcastChannel | null {
-    if (typeof window === 'undefined' || !('BroadcastChannel' in window)) return null;
-    if (!this.displayChannel) {
-      this.displayChannel = new BroadcastChannel(CUSTOMER_DISPLAY_CHANNEL);
+  constructor() {
+    this.bridgeUrl = this.readSavedBridgeUrl();
+    this.client = new HardwareBridgeClient({ url: this.bridgeUrl });
+    if (typeof window !== 'undefined' && 'BroadcastChannel' in window) {
+      try {
+        this.displayChannel = new BroadcastChannel(CUSTOMER_DISPLAY_CHANNEL);
+      } catch (e) {
+        console.warn('BroadcastChannel initialization notice:', e);
+      }
     }
-    return this.displayChannel;
   }
 
-  private getClient(): ThermalPrintBridgeClient {
-    return new ThermalPrintBridgeClient({ url: this.getBridgeUrl() });
-  }
-
-  getBridgeUrl(): string {
-    return poleDisplayService.getResolvedBridgeUrl();
+  private readSavedBridgeUrl(): string {
+    if (typeof window !== 'undefined') {
+      const saved = localStorage.getItem('node_print_url')?.trim();
+      if (saved) return saved.replace(/\/+$/, '');
+    }
+    return DEFAULT_BRIDGE_URL;
   }
 
   setBridgeUrl(url: string) {
-    poleDisplayService.setBridgeUrl(url);
+    const clean = (url || DEFAULT_BRIDGE_URL).trim().replace(/\/+$/, '') || DEFAULT_BRIDGE_URL;
+    this.bridgeUrl = clean;
+    this.client = new HardwareBridgeClient({ url: clean });
+  }
+
+  getBridgeUrl(): string {
+    return this.bridgeUrl;
   }
 
   async checkBridgeHealth(): Promise<{ online: boolean; printers: string[]; latencyMs: number }> {
     const start = Date.now();
     try {
-      const printers = await this.getClient().listPrinters();
+      const printers = await this.client.listPrinters();
       return {
         online: true,
-        printers: printers.map((p: string | { name?: string }) =>
-          typeof p === 'string' ? p : p?.name || 'Thermal Printer'
-        ),
+        printers: printers.map((p) => p.name || 'Thermal Printer'),
         latencyMs: Date.now() - start,
       };
     } catch {
@@ -148,42 +182,48 @@ class HardwareService {
   }
 
   /**
-   * Broadcasts POS checkout state to secondary Graphic Customer Display window
-   * and synchronizes physical Pole Display (Bridge or WebSerial).
+   * Broadcasts POS state to the secondary graphic display via BroadcastChannel
+   * and synchronizes the physical pole display when active.
    */
   updateCustomerDisplay(state: CustomerDisplayState) {
-    const payload: CustomerDisplayState = {
-      ...state,
-      updatedAt: state.updatedAt || Date.now(),
-    };
-
-    const channel = this.getChannel();
-    if (channel) {
-      channel.postMessage(payload);
+    if (this.displayChannel) {
+      try {
+        this.displayChannel.postMessage(state);
+      } catch (e) {
+        console.warn('Customer BroadcastChannel post notice:', e);
+      }
     }
-
-    poleDisplayService.syncWithCustomerDisplayState(payload, this.getBridgeUrl()).catch((err) => {
+    const activeBridgeUrl = this.readSavedBridgeUrl() || this.bridgeUrl;
+    poleDisplayService.syncWithCustomerDisplayState(state, activeBridgeUrl).catch((err) => {
       console.warn('Customer pole display update notice:', err);
     });
   }
 
   async sendPoleDisplayText(line1: string, line2: string): Promise<boolean> {
-    return await poleDisplayService.sendLines(line1, line2, { bridgeUrl: this.getBridgeUrl() });
+    const activeBridgeUrl = this.readSavedBridgeUrl() || this.bridgeUrl;
+    return await poleDisplayService.sendLines(line1, line2, { bridgeUrl: activeBridgeUrl });
   }
 
   async sendPolePriceDisplay(
     amount: number | string,
     indicator: PriceDisplayIndicator = 'NONE'
   ): Promise<boolean> {
-    return await poleDisplayService.sendPriceDisplay(amount, indicator, this.getBridgeUrl());
+    const activeBridgeUrl = this.readSavedBridgeUrl() || this.bridgeUrl;
+    return await poleDisplayService.sendPriceDisplay(amount, indicator, activeBridgeUrl);
   }
 
   async sendPoleDiagnosticTest(): Promise<boolean> {
-    return await poleDisplayService.sendDiagnosticTestFrame(this.getBridgeUrl());
+    const activeBridgeUrl = this.readSavedBridgeUrl() || this.bridgeUrl;
+    return await poleDisplayService.sendDiagnosticTestFrame(activeBridgeUrl);
   }
 
   async clearPoleDisplay(): Promise<boolean> {
-    return await poleDisplayService.clearDisplay(this.getBridgeUrl());
+    const activeBridgeUrl = this.readSavedBridgeUrl() || this.bridgeUrl;
+    return await poleDisplayService.clearDisplay(activeBridgeUrl);
+  }
+
+  loadPoleDisplayConfig(): PoleDisplayConfig {
+    return poleDisplayService.loadConfig();
   }
 
   getPoleDisplayConfig(): PoleDisplayConfig {
@@ -218,15 +258,19 @@ class HardwareService {
   }
 
   async listSerialPorts(): Promise<string[]> {
-    return await this.getClient().listSerialPorts();
+    const activeBridgeUrl = this.readSavedBridgeUrl() || this.bridgeUrl;
+    if (activeBridgeUrl !== this.bridgeUrl) {
+      this.setBridgeUrl(activeBridgeUrl);
+    }
+    return await this.client.listSerialPorts();
   }
 
   /**
-   * Opens / focuses the Customer-Facing Display screen on secondary monitor.
-   * Uses the Window Management API (`getScreenDetails`) when available, with coordinate offset fallback.
+   * Opens or focuses the secondary customer display window using Window Management API
+   * when permitted, falling back to secondary screen coordinate offset.
    */
-  async openCustomerDisplayWindow(route: string = '/customer-display') {
-    if (typeof window === 'undefined') return;
+  async openCustomerDisplayWindow(path = '/customer-display'): Promise<Window | null> {
+    if (typeof window === 'undefined') return null;
 
     let targetLeft = window.screen.availWidth || 1920;
     let targetTop = 0;
@@ -235,41 +279,28 @@ class HardwareService {
 
     if ('getScreenDetails' in window) {
       try {
-        interface ScreenDetailLike {
-          availLeft: number;
-          availTop: number;
-          availWidth: number;
-          availHeight: number;
-        }
-        const winWithScreens = window as unknown as {
-          getScreenDetails?: () => Promise<{
-            screens: ScreenDetailLike[];
-            currentScreen: ScreenDetailLike;
-          }>;
-        };
-        if (winWithScreens.getScreenDetails) {
-          const screenDetails = await winWithScreens.getScreenDetails();
-          const secondaryScreen = screenDetails.screens.find(
-            (s) => s !== screenDetails.currentScreen
-          );
-          if (secondaryScreen) {
-            targetLeft = secondaryScreen.availLeft;
-            targetTop = secondaryScreen.availTop;
-            targetWidth = secondaryScreen.availWidth;
-            targetHeight = secondaryScreen.availHeight;
-          }
+        const winWithScreens = window as WindowWithScreenDetails;
+        const screenDetails = await winWithScreens.getScreenDetails?.();
+        const secondaryScreen = screenDetails?.screens.find(
+          (s) => s !== screenDetails.currentScreen
+        );
+        if (secondaryScreen) {
+          targetLeft = secondaryScreen.availLeft;
+          targetTop = secondaryScreen.availTop;
+          targetWidth = secondaryScreen.availWidth;
+          targetHeight = secondaryScreen.availHeight;
         }
       } catch {
-        console.info('Window management permission not granted, using secondary screen coordinate fallback.');
+        console.info('Window management permission not granted, using coordinate fallback.');
       }
     }
 
-    const windowName = route === '/frontdesk/customer-display' ? 'SLMediFlow_Patient_Display' : 'SLMediFlow_Customer_Display';
     const windowFeatures = `left=${targetLeft},top=${targetTop},width=${targetWidth},height=${targetHeight},menubar=no,toolbar=no,location=no,status=no`;
-    const win = window.open(route, windowName, windowFeatures);
+    const win = window.open(path, 'SLMediFlow_Customer_Display', windowFeatures);
     if (win) {
       win.focus();
     }
+    return win;
   }
 }
 

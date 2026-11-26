@@ -129,6 +129,8 @@ test.describe('Task 1.6: Outside Lab Tests & Hospital Commission Setup', () => {
     await page.route('**/api/lab/tests/*', async (route) => {
       if (route.request().method() === 'PUT' || route.request().method() === 'PATCH') {
         const postData = JSON.parse(route.request().postData() || '{}');
+        const target = mockCatalog.find(c => c.id === 'lt-2');
+        if (target) Object.assign(target, postData);
         await route.fulfill({
           status: 200,
           contentType: 'application/json',
@@ -173,10 +175,10 @@ test.describe('Task 1.6: Outside Lab Tests & Hospital Commission Setup', () => {
     const outsideView = page.locator('[data-testid="outside-lab-view"]');
     await expect(outsideView).toBeVisible({ timeout: 10000 });
 
-    // Verify Partner KPI Cards (Asiri, Nawaloka, Durdans, Commission)
+    // Verify Partner KPI Cards (Asiri, Ruhunu, Reports, Commission)
     await expect(page.locator('[data-testid="stat-asiri"]')).toBeVisible();
-    await expect(page.locator('[data-testid="stat-nawaloka"]')).toBeVisible();
-    await expect(page.locator('[data-testid="stat-durdans"]')).toBeVisible();
+    await expect(page.locator('[data-testid="stat-ruhunu"]')).toBeVisible();
+    await expect(page.locator('[data-testid="stat-reports"]')).toBeVisible();
     await expect(page.locator('[data-testid="stat-commission"]')).toBeVisible();
 
     // Verify partner badges in table
@@ -199,9 +201,9 @@ test.describe('Task 1.6: Outside Lab Tests & Hospital Commission Setup', () => {
 
     // 6. Test Advancing Dispatch Status
     const advanceBtn = page.locator('[data-testid="advance-status-btn-out-req-1"]');
-    await expect(advanceBtn).toHaveText(/Dispatch/i);
+    await expect(advanceBtn).toHaveText(/Send to Lab|Dispatch/i);
     await advanceBtn.click();
-    await expect(page.locator('[data-testid="status-badge-out-req-1"]')).toContainText('Dispatched to Lab');
+    await expect(page.locator('[data-testid="status-badge-out-req-1"]')).toContainText('Sent to Lab');
 
     // 7. Test Outside Lab & Commission Setup Modal
     const setupCommissionBtn = page.locator('[data-testid="setup-commission-btn"]');
@@ -223,7 +225,7 @@ test.describe('Task 1.6: Outside Lab Tests & Hospital Commission Setup', () => {
 
     // Check Live Computed Price (4000 + 750 = 4750)
     await expect(page.locator('[data-testid="preview-commission-amount"]')).toContainText('+ LKR 750.00');
-    await expect(page.locator('[data-testid="preview-total-price"]')).toContainText('LKR 4750.00');
+    await expect(page.locator('[data-testid="preview-total-price"]')).toContainText('LKR 4,750.00');
 
     // Save Configuration
     const saveConfigBtn = page.locator('[data-testid="save-outside-config-btn"]');
@@ -231,5 +233,36 @@ test.describe('Task 1.6: Outside Lab Tests & Hospital Commission Setup', () => {
 
     // Modal closes upon successful save
     await expect(configModal).not.toBeVisible({ timeout: 5000 });
+
+    // 8. Reopen Modal and configure with % Markup commission
+    await setupCommissionBtn.click();
+    await expect(configModal).toBeVisible({ timeout: 5000 });
+    await selectTest.selectOption({ value: 'lt-2' });
+
+    // Set Partner Base Cost to 3000, Commission to % Markup with 30%
+    await basePriceInput.fill('3000');
+    const commTypeSelect = page.locator('[data-testid="select-commission-type"]');
+    await commTypeSelect.selectOption({ value: 'PERCENT' });
+    await commissionInput.fill('30');
+
+    // Verify Live Computed Price: 3000 + 30% (900) = 3900.00
+    await expect(page.locator('[data-testid="preview-commission-amount"]')).toContainText('+ LKR 900.00 (30%)');
+    await expect(page.locator('[data-testid="preview-total-price"]')).toContainText('LKR 3,900.00');
+    await expect(page.locator('[data-testid="preview-profit-amount"]')).toContainText('LKR 900.00');
+
+    // Save Configuration
+    await saveConfigBtn.click();
+    await expect(configModal).not.toBeVisible({ timeout: 5000 });
+
+    // 9. Reopen Modal again: Verify that Partner Base Cost is 3000 (NOT 3900) and Commission is PERCENT 30% (NOT FLAT 30)
+    await setupCommissionBtn.click();
+    await expect(configModal).toBeVisible({ timeout: 5000 });
+    await selectTest.selectOption({ value: 'lt-2' });
+
+    await expect(basePriceInput).toHaveValue('3000');
+    await expect(commTypeSelect).toHaveValue('PERCENT');
+    await expect(commissionInput).toHaveValue('30');
+    await expect(page.locator('[data-testid="preview-total-price"]')).toContainText('LKR 3,900.00');
+    await expect(page.locator('[data-testid="preview-profit-amount"]')).toContainText('LKR 900.00');
   });
 });

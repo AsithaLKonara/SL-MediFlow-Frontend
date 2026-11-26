@@ -115,7 +115,6 @@ export function RoomPickerDialog({ open, onClose, date, startTime, endTime, onSe
   };
 
   const handleSelect = (room: Room) => {
-    if (busyRoomsInfo[room.id]) return;
     onSelectRoom({ id: room.id, roomNumber: room.roomNumber });
     onClose();
   };
@@ -168,18 +167,18 @@ export function RoomPickerDialog({ open, onClose, date, startTime, endTime, onSe
                 return (
                   <button
                     key={room.id}
+                    type="button"
                     onClick={() => handleSelect(room)}
-                    disabled={isBusy}
-                    className={`relative p-4 rounded-xl border text-left transition-all duration-200 ${
+                    className={`relative p-4 rounded-xl border text-left transition-all duration-200 cursor-pointer ${
                       isBusy
-                        ? "border-red-500/20 bg-red-500/5 opacity-60 cursor-not-allowed"
-                        : "border-border bg-card hover:border-primary hover:shadow-md hover:shadow-primary/10 hover:bg-primary/5 cursor-pointer"
+                        ? "border-amber-500/40 bg-amber-500/5 hover:border-amber-500 hover:bg-amber-500/10"
+                        : "border-border bg-card hover:border-primary hover:shadow-md hover:shadow-primary/10 hover:bg-primary/5"
                     }`}
                   >
                     {/* Status indicator */}
                     <div className="absolute top-3 right-3">
                       {isBusy ? (
-                        <XCircle className="w-4 h-4 text-red-500" />
+                        <XCircle className="w-4 h-4 text-amber-500" />
                       ) : (
                         <CheckCircle2 className="w-4 h-4 text-green-500" />
                       )}
@@ -189,12 +188,22 @@ export function RoomPickerDialog({ open, onClose, date, startTime, endTime, onSe
                       {room.roomNumber}
                     </p>
 
-                    <Badge
-                      variant="outline"
-                      className={`text-[10px] font-medium ${DEPT_COLORS[room.department] || ""}`}
-                    >
-                      {DEPT_LABELS[room.department] || room.department}
-                    </Badge>
+                    <div className="flex flex-wrap items-center gap-1.5 mb-1">
+                      <Badge
+                        variant="outline"
+                        className={`text-[10px] font-medium ${DEPT_COLORS[room.department] || ""}`}
+                      >
+                        {DEPT_LABELS[room.department] || room.department}
+                      </Badge>
+                      {isBusy && (
+                        <Badge
+                          variant="outline"
+                          className="text-[10px] font-medium bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-500/30"
+                        >
+                          (Busy - Overlap required)
+                        </Badge>
+                      )}
+                    </div>
 
                     {isBusy && overlaps && (
                       <div className="mt-2 space-y-1">

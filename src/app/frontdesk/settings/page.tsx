@@ -16,6 +16,8 @@ import { toast } from "sonner";
 import { User, KeyRound, Loader2, Save, Settings as SettingsIcon, Bell, Sun, Printer, HardDrive, CheckCircle2, AlertCircle, RefreshCw, Banknote, Scissors } from "lucide-react";
 import { openCashDrawer } from "@/lib/cashDrawer";
 import { triggerPrinterAutoCut } from "@/lib/printerAutoCut";
+import { CustomerDisplaySettingsCard } from "@/components/hardware/CustomerDisplaySettingsCard";
+import { hardwareService } from "@/services/hardware.service";
 import { cn } from "@/lib/utils";
 
 export default function SettingsPage() {
@@ -92,6 +94,7 @@ export default function SettingsPage() {
 
   const checkBridge = async (urlToCheck: string = bridgeUrl) => {
     setBridgeStatus("checking");
+    hardwareService.setBridgeUrl(urlToCheck);
     try {
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), 2000);
@@ -150,7 +153,9 @@ export default function SettingsPage() {
 
   const handleSaveHardware = () => {
     if (typeof window !== "undefined") {
-      localStorage.setItem("node_print_url", bridgeUrl.trim());
+      const cleanBridgeUrl = bridgeUrl.trim() || "http://127.0.0.1:18181";
+      localStorage.setItem("node_print_url", cleanBridgeUrl);
+      hardwareService.setBridgeUrl(cleanBridgeUrl);
 
       if (tokenPrinterName.trim()) {
         localStorage.setItem("node_print_token_printer", tokenPrinterName.trim());
@@ -557,17 +562,17 @@ export default function SettingsPage() {
 
                   <div className="space-y-2 p-3.5 border rounded-lg bg-card">
                     <Label htmlFor="billPrinterName" className="font-bold flex items-center justify-between">
-                      <span>Bill Printer (140x140mm Dot Matrix)</span>
+                      <span>Bill Printer (80mm Thermal)</span>
                       <span className="text-[10px] font-normal text-muted-foreground">Invoices</span>
                     </Label>
                     <Input 
                       id="billPrinterName" 
                       value={billPrinterName} 
                       onChange={e => setBillPrinterName(e.target.value)} 
-                      placeholder="e.g. EPSON LX-310, EPSON LQ-310" 
+                      placeholder="e.g. EPSON TM-T82, Xprinter XP-N160I" 
                     />
                     <p className="text-[11px] text-muted-foreground">
-                      Target impact printer for official 140x140mm continuous tractor/cut-sheet receipts.
+                      Target 80mm thermal roll printer for official bill receipts with logo.
                     </p>
                   </div>
                 </div>
@@ -589,7 +594,7 @@ export default function SettingsPage() {
                     </div>
                     <div className="flex items-center justify-between p-3 border rounded-lg bg-background">
                       <div className="space-y-0.5">
-                        <Label htmlFor="switch-auto-bill" className="text-xs font-medium cursor-pointer">Auto-print Bill (140x140mm)</Label>
+                        <Label htmlFor="switch-auto-bill" className="text-xs font-medium cursor-pointer">Auto-print Bill (80mm)</Label>
                         <p className="text-[10px] text-muted-foreground">Automatically print official bill on payment completion</p>
                       </div>
                       <Switch 

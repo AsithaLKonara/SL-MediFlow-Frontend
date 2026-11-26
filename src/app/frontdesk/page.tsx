@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { useState, useRef, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/components/providers/AuthProvider";
-import { MonitorPlay, Package, LogOut, UserCheck, Settings, Tv, CalendarClock, LogIn, Fingerprint, Clock, CheckCircle2, Stethoscope, Banknote, Printer, FileText, AlertTriangle, RotateCcw, FlaskConical, Monitor, SlidersHorizontal } from "lucide-react";
+import { MonitorPlay, Package, LogOut, UserCheck, Settings, Tv, CalendarClock, LogIn, Fingerprint, Clock, CheckCircle2, Stethoscope, Banknote, Printer, FileText, AlertTriangle, RotateCcw, FlaskConical, Monitor, SlidersHorizontal, ArrowDownCircle, Pill } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -21,6 +21,7 @@ import { ShiftSummaryReceipt, ShiftSummaryData } from "./components/PrintTemplat
 import { buildShiftSummaryEscPos } from "./utils/shiftSummaryEscpos";
 import { hardwareService } from "@/services/hardware.service";
 import { HardwareSettingsModal } from "@/components/hardware/HardwareSettingsModal";
+import { CashoutModal } from "./components/CashoutModal";
 
 export default function FrontDeskDashboard() {
   const { shift, isLoaded, openShift, closeShift } = useShift();
@@ -30,6 +31,7 @@ export default function FrontDeskDashboard() {
   const [isStartShiftOpen, setIsStartShiftOpen] = useState(false);
   const [isCloseShiftOpen, setIsCloseShiftOpen] = useState(false);
   const [isClosingShift, setIsClosingShift] = useState(false);
+  const [isCashoutOpen, setIsCashoutOpen] = useState(false);
   const [closingSummary, setClosingSummary] = useState<ShiftSummaryData | null>(null);
   const [showSummaryModal, setShowSummaryModal] = useState(false);
   const [isHardwareModalOpen, setIsHardwareModalOpen] = useState(false);
@@ -85,6 +87,7 @@ export default function FrontDeskDashboard() {
   if (!isLoaded || !user) return null;
 
   const isNurse = user.role.toLowerCase() === "nurse";
+  const isPharmacist = user.role.toLowerCase() === "pharmacist";
 
   const handleStartShift = async () => {
     await openShift(user.fullName, parseFloat(startingFloat));
@@ -149,7 +152,7 @@ export default function FrontDeskDashboard() {
         <div className="flex items-center justify-between mb-8">
           <div>
             <h1 className="text-3xl font-bold text-foreground">
-              {isNurse ? "Nurse Station & Clinic Operations" : "Front Desk Dashboard"}
+              {isNurse ? "Nurse Station & Clinic Operations" : isPharmacist ? "Pharmacy Station & Prescription Command" : "Front Desk Dashboard"}
             </h1>
             
             {isNurse ? (
@@ -176,6 +179,10 @@ export default function FrontDeskDashboard() {
                   </>
                 )}
               </div>
+            ) : isPharmacist ? (
+              <p className="text-muted-foreground mt-1">
+                Pharmacy prescriptions, clinical drug verification & dispensary operations
+              </p>
             ) : (
               <p className="text-muted-foreground mt-1">
                 {shift.isOpen ? `Shift started by ${shift.cashierName}` : "No active shift"}
@@ -184,40 +191,69 @@ export default function FrontDeskDashboard() {
           </div>
 
           <div className="flex items-center gap-3">
-            {!isNurse && (
-              <Button
-                variant="outline"
-                onClick={() => router.push('/frontdesk/doctor-share')}
-                className="border-emerald-600 text-emerald-700 hover:bg-emerald-50 dark:hover:bg-emerald-950 font-semibold"
-              >
-                <Stethoscope className="w-4 h-4 mr-2 text-emerald-600" /> Release Doctor Fund
-              </Button>
-            )}
-            {isNurse ? (
+            {isPharmacist ? (
               <Button variant="outline" onClick={logout}>
                 <LogOut className="w-4 h-4 mr-2" /> Log Out
               </Button>
-            ) : (
-              shift.isOpen ? (
-                <Button variant="destructive" onClick={() => setIsCloseShiftOpen(true)}>
-                  <LogOut className="w-4 h-4 mr-2" /> Close Shift
+            ) : !isNurse ? (
+              <>
+                <Button
+                  variant="outline"
+                  onClick={() => setIsCashoutOpen(true)}
+                  disabled={!shift.isOpen}
+                  className="border-amber-600 text-amber-700 hover:bg-amber-50 dark:hover:bg-amber-950 font-semibold"
+                >
+                  <ArrowDownCircle className="w-4 h-4 mr-2 text-amber-600" /> Cashout / Expense
+                </Button>
+                <Button
+                  variant="outline"
+                  onClick={() => router.push('/frontdesk/doctor-share')}
+                  className="border-emerald-600 text-emerald-700 hover:bg-emerald-50 dark:hover:bg-emerald-950 font-semibold"
+                >
+                  <Stethoscope className="w-4 h-4 mr-2 text-emerald-600" /> Release Doctor Fund
+                </Button>
+              </>
+            ) : null}
+            {!isPharmacist && (
+              isNurse ? (
+                <Button variant="outline" onClick={logout}>
+                  <LogOut className="w-4 h-4 mr-2" /> Log Out
                 </Button>
               ) : (
-                <>
-                  <Button variant="default" onClick={() => setIsStartShiftOpen(true)}>
-                    <LogIn className="w-4 h-4 mr-2" /> Start Shift
+                shift.isOpen ? (
+                  <Button variant="destructive" onClick={() => setIsCloseShiftOpen(true)}>
+                    <LogOut className="w-4 h-4 mr-2" /> Close Shift
                   </Button>
-                  <Button variant="outline" onClick={logout}>
-                    <LogOut className="w-4 h-4 mr-2" /> Log Out
-                  </Button>
-                </>
+                ) : (
+                  <>
+                    <Button variant="default" onClick={() => setIsStartShiftOpen(true)}>
+                      <LogIn className="w-4 h-4 mr-2" /> Start Shift
+                    </Button>
+                    <Button variant="outline" onClick={logout}>
+                      <LogOut className="w-4 h-4 mr-2" /> Log Out
+                    </Button>
+                  </>
+                )
               )
             )}
           </div>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-5 gap-6">
-          {!isNurse && (
+          {isPharmacist && (
+            <button 
+              onClick={() => router.push('/frontdesk/pharmacy')}
+              data-testid="btn-pharmacist-pharmacy"
+              className="flex flex-col items-center justify-center gap-4 bg-primary/10 border-2 border-primary/30 hover:border-primary text-primary hover:bg-primary hover:text-primary-foreground rounded-2xl p-6 transition-colors group text-center h-48 shadow-sm"
+            >
+              <Pill className="w-10 h-10 group-hover:scale-110 transition-transform" />
+              <div>
+                <h2 className="text-lg font-bold">Pharmacy</h2>
+                <p className="opacity-80 text-xs mt-1">Prescription management & clinical adder</p>
+              </div>
+            </button>
+          )}
+          {!isNurse && !isPharmacist && (
             <button 
               onClick={handlePOSClick}
               disabled={!shift.isOpen}
@@ -235,7 +271,7 @@ export default function FrontDeskDashboard() {
             </button>
           )}
 
-          {!isNurse && (
+          {!isNurse && !isPharmacist && (
             <button 
               onClick={() => router.push('/frontdesk/doctor-share')}
               className="flex flex-col items-center justify-center gap-4 bg-card border border-border hover:border-emerald-500 hover:text-emerald-600 text-foreground rounded-2xl p-6 transition-colors group text-center h-48"
@@ -248,7 +284,21 @@ export default function FrontDeskDashboard() {
             </button>
           )}
 
-          {!isNurse && (
+          {!isNurse && !isPharmacist && (
+            <button 
+              onClick={() => setIsCashoutOpen(true)}
+              disabled={!shift.isOpen}
+              className={`flex flex-col items-center justify-center gap-4 bg-card border border-border hover:border-amber-500 hover:text-amber-600 text-foreground rounded-2xl p-6 transition-colors group text-center h-48 shadow-sm ${!shift.isOpen ? "opacity-50 cursor-not-allowed" : ""}`}
+            >
+              <ArrowDownCircle className="w-10 h-10 opacity-60 group-hover:opacity-100 group-hover:text-amber-500 text-amber-500 transition-all" />
+              <div>
+                <h2 className="text-lg font-bold">Cashout / Expense</h2>
+                <p className="text-muted-foreground text-xs mt-1">Drawer drops & petty cash</p>
+              </div>
+            </button>
+          )}
+
+          {!isNurse && !isPharmacist && (
             <button 
               onClick={() => router.push('/frontdesk/cancellations')}
               className="flex flex-col items-center justify-center gap-4 bg-card border border-border hover:border-rose-500 hover:text-rose-600 text-foreground rounded-2xl p-6 transition-colors group text-center h-48 shadow-sm"
@@ -261,7 +311,7 @@ export default function FrontDeskDashboard() {
             </button>
           )}
 
-          {!isNurse && (
+          {!isNurse && !isPharmacist && (
             <button 
               onClick={() => router.push('/frontdesk/outsource-lab')}
               className="flex flex-col items-center justify-center gap-4 bg-card border border-border hover:border-cyan-500 hover:text-cyan-600 text-foreground rounded-2xl p-6 transition-colors group text-center h-48 shadow-sm"
@@ -274,7 +324,7 @@ export default function FrontDeskDashboard() {
             </button>
           )}
 
-          {!isNurse && (
+          {!isNurse && !isPharmacist && (
             <button 
               onClick={() => router.push('/frontdesk/inventory')}
               className="flex flex-col items-center justify-center gap-4 bg-card border border-border hover:border-secondary hover:text-secondary text-foreground rounded-2xl p-6 transition-colors group text-center h-48"
@@ -287,25 +337,27 @@ export default function FrontDeskDashboard() {
             </button>
           )}
 
-          <button 
-            onClick={handleArrivalsClick}
-            disabled={!shift.isOpen}
-            className={`flex flex-col items-center justify-center gap-4 border rounded-2xl p-6 transition-colors group text-center h-48 ${
-              !shift.isOpen 
-              ? "bg-muted text-muted-foreground border-transparent opacity-50 cursor-not-allowed"
-              : isNurse 
-                ? "bg-primary/10 border-primary/20 text-primary hover:bg-primary hover:text-primary-foreground" 
-                : "bg-card border-border hover:border-green-500 hover:text-green-600 text-foreground"
-            }`}
-          >
-            <UserCheck className={`w-10 h-10 ${(!isNurse && shift.isOpen) ? "opacity-50 group-hover:opacity-100 group-hover:text-green-600" : ""}`} />
-            <div>
-              <h2 className="text-lg font-bold">{isNurse ? "Clinic Operations" : "Doctor Arrivals"}</h2>
-              <p className="opacity-80 text-xs mt-1">{isNurse ? "Access arrivals and sessions" : "Mark daily attendance"}</p>
-            </div>
-          </button>
+          {!isPharmacist && (
+            <button 
+              onClick={handleArrivalsClick}
+              disabled={!shift.isOpen}
+              className={`flex flex-col items-center justify-center gap-4 border rounded-2xl p-6 transition-colors group text-center h-48 ${
+                !shift.isOpen 
+                ? "bg-muted text-muted-foreground border-transparent opacity-50 cursor-not-allowed"
+                : isNurse 
+                  ? "bg-primary/10 border-primary/20 text-primary hover:bg-primary hover:text-primary-foreground" 
+                  : "bg-card border-border hover:border-green-500 hover:text-green-600 text-foreground"
+              }`}
+            >
+              <UserCheck className={`w-10 h-10 ${(!isNurse && shift.isOpen) ? "opacity-50 group-hover:opacity-100 group-hover:text-green-600" : ""}`} />
+              <div>
+                <h2 className="text-lg font-bold">{isNurse ? "Clinic Operations" : "Doctor Arrivals"}</h2>
+                <p className="opacity-80 text-xs mt-1">{isNurse ? "Access arrivals and sessions" : "Mark daily attendance"}</p>
+              </div>
+            </button>
+          )}
 
-          {!isNurse && (
+          {!isNurse && !isPharmacist && (
             <button 
               onClick={() => router.push('/frontdesk/rooms')}
               className="flex flex-col items-center justify-center gap-4 bg-card border border-border hover:border-purple-500 hover:text-purple-600 text-foreground rounded-2xl p-6 transition-colors group text-center h-48"
@@ -318,7 +370,7 @@ export default function FrontDeskDashboard() {
             </button>
           )}
 
-          {!isNurse && (
+          {!isNurse && !isPharmacist && (
             <button 
               onClick={() => hardwareService.openCustomerDisplayWindow('/frontdesk/customer-display')}
               className="flex flex-col items-center justify-center gap-4 bg-card border border-border hover:border-amber-500 hover:text-amber-600 text-foreground rounded-2xl p-6 transition-colors group text-center h-48"
@@ -381,8 +433,8 @@ export default function FrontDeskDashboard() {
         </div>
       </div>
 
-      {/* Cashier/Receptionist Only Modals (Never shown to nurses who do not work with money) */}
-      {!isNurse && (
+      {/* Cashier/Receptionist Only Modals (Never shown to nurses or pharmacists who do not manage frontdesk drawers) */}
+      {!isNurse && !isPharmacist && (
         <>
           <Dialog open={isStartShiftOpen} onOpenChange={setIsStartShiftOpen}>
             <DialogContent className="sm:max-w-[425px]">
@@ -542,6 +594,18 @@ export default function FrontDeskDashboard() {
                           <span>- LKR {closingSummary.doctorCashDisbursed?.toLocaleString('en-LK', { minimumFractionDigits: 2 })}</span>
                         </div>
                       )}
+                      {(closingSummary.outsourceLabCashDisbursed ?? 0) > 0 && (
+                        <div className="flex justify-between text-rose-600">
+                          <span>(-) Outsource Lab Payments:</span>
+                          <span>- LKR {(closingSummary.outsourceLabCashDisbursed ?? 0).toLocaleString('en-LK', { minimumFractionDigits: 2 })}</span>
+                        </div>
+                      )}
+                      {((closingSummary.generalCashExpenses ?? (((closingSummary.cashExpenses ?? closingSummary.totalExpenses) ?? 0) - (closingSummary.outsourceLabCashDisbursed ?? 0)))) > 0 && (
+                        <div className="flex justify-between text-rose-600">
+                          <span>(-) Expenses / Cashouts:</span>
+                          <span>- LKR {(closingSummary.generalCashExpenses ?? (((closingSummary.cashExpenses ?? closingSummary.totalExpenses) ?? 0) - (closingSummary.outsourceLabCashDisbursed ?? 0))).toLocaleString('en-LK', { minimumFractionDigits: 2 })}</span>
+                        </div>
+                      )}
                       <div className="flex justify-between font-bold border-t pt-1">
                         <span>Expected Cash in Drawer:</span>
                         <span>LKR {closingSummary.expectedCash.toLocaleString('en-LK', { minimumFractionDigits: 2 })}</span>
@@ -588,6 +652,90 @@ export default function FrontDeskDashboard() {
                       </div>
                     </div>
                   )}
+
+                  {/* Outsource Lab Reports & Hospital Commission */}
+                  {Boolean(closingSummary.outsourceLabSummary && closingSummary.outsourceLabSummary.totalTests > 0) && (
+                    <div className="border rounded-lg p-3 space-y-2">
+                      <div className="flex justify-between items-center border-b pb-1">
+                        <div className="flex items-center gap-1.5">
+                          <FlaskConical className="w-4 h-4 text-purple-600" />
+                          <h4 className="font-bold text-xs uppercase tracking-wider text-muted-foreground">
+                            Outsource Lab Tests ({closingSummary.outsourceLabSummary!.totalTests})
+                          </h4>
+                        </div>
+                        <Badge variant="outline" className="text-emerald-700 bg-emerald-50 dark:bg-emerald-950/40 border-emerald-300 font-semibold text-[10px]">
+                          Profit: LKR {closingSummary.outsourceLabSummary!.hospitalCommission.toLocaleString('en-LK', { minimumFractionDigits: 2 })}
+                        </Badge>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-2 text-xs pt-0.5">
+                        <div>
+                          <span className="text-muted-foreground">Patient Revenue:</span>
+                          <p className="font-semibold">LKR {closingSummary.outsourceLabSummary!.grossCollected.toLocaleString('en-LK', { minimumFractionDigits: 2 })}</p>
+                        </div>
+                        <div>
+                          <span className="text-muted-foreground">Partner Cost:</span>
+                          <p className="font-semibold text-rose-600">- LKR {closingSummary.outsourceLabSummary!.partnerCost.toLocaleString('en-LK', { minimumFractionDigits: 2 })}</p>
+                        </div>
+                        <div>
+                          <span className="text-muted-foreground">Hospital Profit:</span>
+                          <p className="font-bold text-emerald-600">LKR {closingSummary.outsourceLabSummary!.hospitalCommission.toLocaleString('en-LK', { minimumFractionDigits: 2 })}</p>
+                        </div>
+                        <div>
+                          <span className="text-muted-foreground">Paid to Partners:</span>
+                          <p className="font-semibold text-muted-foreground">LKR {closingSummary.outsourceLabSummary!.cashDisbursed.toLocaleString('en-LK', { minimumFractionDigits: 2 })}</p>
+                        </div>
+                      </div>
+
+                      {closingSummary.outsourceLabSummary!.pendingDisbursement > 0 && (
+                        <div className="flex justify-between items-center text-xs bg-amber-50 dark:bg-amber-950/30 text-amber-800 dark:text-amber-300 p-1.5 rounded border border-amber-200">
+                          <span className="font-medium">Pending Partner Liability in Drawer:</span>
+                          <span className="font-bold">LKR {closingSummary.outsourceLabSummary!.pendingDisbursement.toLocaleString('en-LK', { minimumFractionDigits: 2 })}</span>
+                        </div>
+                      )}
+
+                      {/* Centers Breakdown */}
+                      {closingSummary.outsourceLabSummary!.centers && closingSummary.outsourceLabSummary!.centers.length > 0 && (
+                        <div className="space-y-1 pt-1 border-t">
+                          <p className="text-[10px] uppercase font-semibold text-muted-foreground">By Reference Laboratory:</p>
+                          <div className="space-y-1 max-h-28 overflow-y-auto pr-1">
+                            {closingSummary.outsourceLabSummary!.centers.map((c, i) => (
+                              <div key={i} className="flex justify-between items-center text-xs bg-muted/30 p-1.5 rounded">
+                                <div>
+                                  <p className="font-medium">{c.centerName}</p>
+                                  <p className="text-[10px] text-muted-foreground">{c.testCount} test{c.testCount > 1 ? "s" : ""} · Cost: LKR {c.partnerCost.toFixed(2)}</p>
+                                </div>
+                                <div className="text-right">
+                                  <p className="font-bold text-emerald-600">Comm: LKR {c.hospitalCommission.toFixed(2)}</p>
+                                  {c.cashDisbursed > 0 && (
+                                    <p className="text-[10px] text-muted-foreground">Disbursed: LKR {c.cashDisbursed.toFixed(2)}</p>
+                                  )}
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Total Hospital Commissions Summary Card */}
+                  {Boolean(
+                    (closingSummary.totalDoctorPayments?.hospitalCommission || 0) > 0 ||
+                    (closingSummary.outsourceLabSummary?.hospitalCommission || 0) > 0
+                  ) && (
+                    <div className="border border-emerald-200 bg-emerald-50/50 dark:bg-emerald-950/20 rounded-lg p-2.5 flex justify-between items-center">
+                      <div>
+                        <span className="text-xs font-bold text-emerald-900 dark:text-emerald-300 block">Total Hospital Retained Commission</span>
+                        <span className="text-[10px] text-emerald-700 dark:text-emerald-400">
+                          Doctors: LKR {(closingSummary.totalDoctorPayments?.hospitalCommission || 0).toFixed(0)} + Outsource Lab: LKR {(closingSummary.outsourceLabSummary?.hospitalCommission || 0).toFixed(0)}
+                        </span>
+                      </div>
+                      <span className="font-black text-sm text-emerald-700 dark:text-emerald-300">
+                        LKR {((closingSummary.totalDoctorPayments?.hospitalCommission || 0) + (closingSummary.outsourceLabSummary?.hospitalCommission || 0)).toLocaleString('en-LK', { minimumFractionDigits: 2 })}
+                      </span>
+                    </div>
+                  )}
                 </div>
               )}
 
@@ -619,6 +767,9 @@ export default function FrontDeskDashboard() {
               </DialogFooter>
             </DialogContent>
           </Dialog>
+
+          {/* Cashout / Expense Modal */}
+          <CashoutModal isOpen={isCashoutOpen} onClose={() => setIsCashoutOpen(false)} />
 
           {/* Hidden React Print Template for 80mm Roll Receipt */}
           <div className="hidden">

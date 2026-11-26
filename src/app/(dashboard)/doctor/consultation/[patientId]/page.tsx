@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useState, use, useRef } from "react";
+import { useEffect, useState, use, useRef, useMemo } from "react";
 import { toast } from "sonner";
-import { ArrowLeft, AlertTriangle, Plus, Trash2, CheckCircle2, Save, FileText, Activity, User, Beaker, FlaskConical, FilePen, Printer, Loader2, ScanBarcode, DollarSign, Edit3, X, FilePlus2, Award } from "lucide-react";
+import { ArrowLeft, AlertTriangle, AlertCircle, Plus, Trash2, CheckCircle2, Save, FileText, Activity, User, Beaker, FlaskConical, FilePen, Printer, Loader2, ScanBarcode, DollarSign, Edit3, X, FilePlus2, Award } from "lucide-react";
 import Link from "next/link";
 import { io } from "socket.io-client";
 import { useReactToPrint } from "react-to-print";
@@ -14,8 +14,9 @@ import { useSidebar } from "@/components/dashboard/SidebarProvider";
 import { useAuth } from "@/components/providers/AuthProvider";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { calculateDispenseQuantity, calculateStockUnits, formatDispenseLabel } from "@/lib/prescriptionUtils";
+import { calculateDispenseQuantity, calculateStockUnits, formatDispenseLabel, isSyrupMedication } from "@/lib/prescriptionUtils";
 import { triggerPrinterAutoCut } from "@/lib/printerAutoCut";
 import { LabTestsModal } from "@/components/doctor/LabTestsModal";
 import { ExtraServicesModal, SelectedExtraService } from "@/components/doctor/ExtraServicesModal";
@@ -44,10 +45,24 @@ interface MedicalHistory {
 }
 
 interface LabResult {
+  id?: string;
   date: string;
-  test: string;
-  result: string;
+  test?: string;
+  result?: string;
   status: string;
+  tests?: string[];
+  testIds?: string[];
+  priority?: string;
+  reportUrl?: string | null;
+  results?: Array<{
+    id: string;
+    biomarker: string;
+    value: string;
+    flag?: string | null;
+    referenceRange?: string | null;
+    isOutOfRange?: boolean;
+    notes?: string | null;
+  }>;
 }
 
 interface Patient {
@@ -128,7 +143,8 @@ export default function ConsultationPage() {
     timesPerDay: "",
     tabletsPerTime: "",
     packSize: 1,
-    unit: "Tablet"
+    unit: "Tablet",
+    form: "Tablet"
   };
   const [addedDrugs, setAddedDrugs] = useState<typeof initialDrugState[]>([]);
   const [currentDrug, setCurrentDrug] = useState(initialDrugState);
@@ -164,6 +180,22 @@ export default function ConsultationPage() {
   const [isExtraServicesModalOpen, setIsExtraServicesModalOpen] = useState(false);
   const [availableExtraServices, setAvailableExtraServices] = useState<any[]>([]);
   const [customDocFee, setCustomDocFee] = useState<number>(2500);
+
+  const alreadyBookedTestIds = useMemo(() => {
+    const set = new Set<string>();
+    (patient?.labResults || []).forEach((lr: any) => {
+      (lr.testIds || []).forEach((tid: string) => set.add(tid));
+    });
+    return set;
+  }, [patient?.labResults]);
+
+  const alreadyBookedTestNames = useMemo(() => {
+    const set = new Set<string>();
+    (patient?.labResults || []).forEach((lr: any) => {
+      (lr.tests || []).forEach((tName: string) => set.add(tName.toLowerCase()));
+    });
+    return set;
+  }, [patient?.labResults]);
 
   // OPD Doctor Fee State
   const [selectedFee, setSelectedFee] = useState<number | null>(null);
@@ -405,7 +437,8 @@ export default function ConsultationPage() {
 
               const medPackSize = item.medicine?.packSize ?? 1;
               const medUnit = item.medicine?.unit || "Tablet";
-              const stockQty = calculateStockUnits(resolvedDoseQty, medPackSize, medUnit);
+              const medForm = item.medicine?.form || "";
+              const stockQty = calculateStockUnits(resolvedDoseQty, medPackSize, medUnit, medForm, item.doseUnit);
               const finalDispenseQty = item.dispenseQty != null && Number(item.dispenseQty) >= 1
                 ? Number(item.dispenseQty)
                 : stockQty;
@@ -429,7 +462,8 @@ export default function ConsultationPage() {
                 timesPerDay: "",
                 tabletsPerTime: "",
                 packSize: medPackSize,
-                unit: medUnit
+                unit: medUnit,
+                form: medForm
               };
             });
             setAddedDrugs(parsedDrugs);
@@ -443,7 +477,7 @@ export default function ConsultationPage() {
     if (!currentDrug.drug.trim()) return toast.error("Medication name is required.");
     
     const doseQty = calculateDispenseQuantity(currentDrug);
-    const stockQty = calculateStockUnits(doseQty, currentDrug.packSize ?? 1, currentDrug.unit);
+    const stockQty = calculateStockUnits(doseQty, currentDrug.packSize ?? 1, currentDrug.unit, currentDrug.form, currentDrug.doseUnit);
     const finalDispenseQty = currentDrug.quantity != null && Number(currentDrug.quantity) >= 1
       ? Number(currentDrug.quantity)
       : stockQty;
@@ -532,7 +566,8 @@ export default function ConsultationPage() {
       route: defaultRoute,
       medicineId: medicine.id,
       packSize: medicine.packSize ?? 1,
-      unit: medicine.unit || "Tablet"
+      unit: medicine.unit || "Tablet",
+      form: medicine.form || ""
     }));
     setActiveDrugSearch(false);
     
@@ -624,10 +659,9 @@ export default function ConsultationPage() {
         diagnosis,
         clinicalNotes: notes,
         customConsultationFee: selectedFee !== null ? selectedFee : (customDocFee ? Number(customDocFee) : undefined),
-        extraServices: selectedExtraServices,
         items: addedDrugs.map(d => {
           const doseQty = calculateDispenseQuantity(d);
-          const stockQty = calculateStockUnits(doseQty, d.packSize ?? 1, d.unit);
+          const stockQty = calculateStockUnits(doseQty, d.packSize ?? 1, d.unit, d.form, d.doseUnit);
           const finalDispenseQty = d.quantity != null && Number(d.quantity) >= 1
             ? Number(d.quantity)
             : (d.dispenseQty || stockQty);
@@ -708,7 +742,14 @@ export default function ConsultationPage() {
           })
         });
         if (labRes.ok) {
-          toast.success("Lab orders forwarded to Laboratory.");
+          const resData = await labRes.json().catch(() => ({}));
+          if (resData.duplicatePrevented) {
+            toast.info(resData.message || "Selected lab tests were already booked. Duplicate charges skipped.");
+          } else if (resData.skippedDuplicates && resData.skippedDuplicates.length > 0) {
+            toast.success(`Lab orders forwarded. (Skipped duplicate charges for: ${resData.skippedDuplicates.join(", ")})`);
+          } else {
+            toast.success("Lab orders forwarded to Laboratory.");
+          }
           setSelectedTests([]);
         } else {
           const labErr = await labRes.json().catch(() => ({}));
@@ -993,6 +1034,18 @@ export default function ConsultationPage() {
               </h3>
             </div>
 
+            {alreadyBookedTestNames.size > 0 && (
+              <div className="p-2.5 rounded-lg border border-amber-500/30 bg-amber-500/5 text-xs flex items-start gap-2">
+                <AlertCircle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+                <div>
+                  <span className="font-semibold text-amber-800 dark:text-amber-300">Active Front Desk Lab Bookings:</span>
+                  <div className="text-[11px] text-muted-foreground mt-0.5">
+                    {Array.from(alreadyBookedTestNames).map((n: string) => n.toUpperCase()).join(", ")}. These investigations are already booked for this visit and will not be double charged.
+                  </div>
+                </div>
+              </div>
+            )}
+
             {/* 2 Clean Action Buttons */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <Button
@@ -1139,6 +1192,90 @@ export default function ConsultationPage() {
                     </div>
                   ))}
                 </div>
+              </div>
+            )}
+          </div>
+
+          {/* PATIENT LAB REPORTS & TEST RESULTS */}
+          <div className="bg-card text-card-foreground border rounded-lg p-4 space-y-3">
+            <div className="flex items-center justify-between">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-2">
+                <FileText className="w-3.5 h-3.5 text-blue-500" /> Patient Lab History & Reports
+              </h3>
+              {(patient?.labResults?.length || 0) > 0 && (
+                <Badge variant="secondary" className="text-[10px] px-1.5 py-0 bg-blue-500/10 text-blue-600 dark:text-blue-400">
+                  {patient.labResults.length}
+                </Badge>
+              )}
+            </div>
+
+            {(!patient?.labResults || patient.labResults.length === 0) ? (
+              <p className="text-xs text-muted-foreground py-2 text-center">
+                No previous or pending lab tests found for this patient.
+              </p>
+            ) : (
+              <div className="space-y-2.5 max-h-72 overflow-y-auto pr-1">
+                {patient.labResults.map((lr: any, idx: number) => {
+                  const isCompleted = lr.status === "COMPLETED";
+                  const reportUrl = lr.reportUrl || (lr.id ? `/reports/${lr.id.slice(0, 8).toUpperCase()}` : null);
+                  const testsList = (lr.tests && lr.tests.length > 0) 
+                    ? lr.tests.join(", ") 
+                    : (lr.test || "Lab Test");
+
+                  return (
+                    <div 
+                      key={lr.id || idx}
+                      className="p-2.5 rounded-md border border-border/60 bg-muted/20 text-xs space-y-1.5"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0 flex-1">
+                          <p className="font-semibold text-foreground truncate">{testsList}</p>
+                          <p className="text-[10px] text-muted-foreground">
+                            {new Date(lr.date).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
+                          </p>
+                        </div>
+                        <Badge 
+                          variant={isCompleted ? "default" : "outline"}
+                          className={`text-[10px] shrink-0 ${isCompleted ? "bg-emerald-500/10 text-emerald-600 border-emerald-500/20" : "bg-amber-500/10 text-amber-600 border-amber-500/20"}`}
+                        >
+                          {isCompleted ? "Published" : (lr.status || "Pending")}
+                        </Badge>
+                      </div>
+
+                      {/* Biomarker parameter results preview if available */}
+                      {lr.results && lr.results.length > 0 && (
+                        <div className="pt-1 border-t border-border/40 space-y-1">
+                          <p className="text-[10px] uppercase font-bold text-muted-foreground">Key Biomarkers</p>
+                          <div className="grid grid-cols-2 gap-1 text-[11px]">
+                            {lr.results.slice(0, 4).map((res: any) => (
+                              <div key={res.id} className="flex justify-between bg-background/60 px-1.5 py-0.5 rounded border border-border/40">
+                                <span className="text-muted-foreground truncate max-w-[80px]">{res.biomarker}</span>
+                                <span className={`font-mono font-semibold ${res.isOutOfRange ? "text-red-500 font-bold" : "text-foreground"}`}>
+                                  {res.value} {res.flag ? `(${res.flag})` : ""}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Action buttons */}
+                      {isCompleted && reportUrl && (
+                        <div className="pt-1 flex justify-end">
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={() => window.open(reportUrl, "_blank")}
+                            className="h-6 px-2 text-[10px] gap-1 text-primary border-primary/20 hover:bg-primary/10"
+                          >
+                            <FileText className="w-3 h-3" /> View Report
+                          </Button>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
             )}
           </div>
@@ -1436,15 +1573,21 @@ export default function ConsultationPage() {
                       </label>
                       {(() => {
                         const doseUnits = calculateDispenseQuantity(currentDrug);
-                        const stockUnits = calculateStockUnits(doseUnits, currentDrug.packSize ?? 1, currentDrug.unit);
-                        const label = formatDispenseLabel(stockUnits, currentDrug.unit);
+                        const isSyrup = isSyrupMedication({
+                          form: currentDrug.form,
+                          unit: currentDrug.unit,
+                          doseUnit: currentDrug.doseUnit,
+                          packSize: currentDrug.packSize
+                        });
+                        const stockUnits = calculateStockUnits(doseUnits, currentDrug.packSize ?? 1, currentDrug.unit, currentDrug.form, currentDrug.doseUnit);
+                        const label = isSyrup ? `${stockUnits} ml` : formatDispenseLabel(stockUnits, currentDrug.unit);
                         return (
                           <div className="flex flex-col justify-center h-9 px-3 rounded-md border border-input bg-muted/40">
                             <div className="flex items-center gap-1.5 overflow-hidden">
                               <span className="font-mono font-bold text-primary text-sm shrink-0">
                                 {label}
                               </span>
-                              {currentDrug.packSize > 1 && (
+                              {!isSyrup && currentDrug.packSize > 1 && (
                                 <span className="text-[10px] text-muted-foreground ml-auto font-mono truncate">
                                   ({doseUnits} {currentDrug.doseUnit || "units"} total)
                                 </span>
@@ -1456,7 +1599,16 @@ export default function ConsultationPage() {
                     </div>
                     <div className="md:col-span-3">
                       <label className="block text-[11px] uppercase font-bold text-muted-foreground mb-1.5">
-                        Override Qty {currentDrug.unit ? `(${currentDrug.unit}s)` : "(Optional)"}
+                        Override Qty {(() => {
+                          const isSyrup = isSyrupMedication({
+                            form: currentDrug.form,
+                            unit: currentDrug.unit,
+                            doseUnit: currentDrug.doseUnit,
+                            packSize: currentDrug.packSize
+                          });
+                          if (isSyrup) return "(ml)";
+                          return currentDrug.unit ? `(${currentDrug.unit}s)` : "(Optional)";
+                        })()}
                       </label>
                       <Input
                         type="number"
@@ -1619,15 +1771,21 @@ export default function ConsultationPage() {
                           <TableCell className="text-center font-bold text-foreground">
                             {(() => {
                               const doseUnits = calculateDispenseQuantity(d);
-                              const stockUnits = calculateStockUnits(doseUnits, d.packSize ?? 1, d.unit);
+                              const isSyrup = isSyrupMedication({
+                                form: d.form,
+                                unit: d.unit,
+                                doseUnit: d.doseUnit,
+                                packSize: d.packSize
+                              });
+                              const stockUnits = calculateStockUnits(doseUnits, d.packSize ?? 1, d.unit, d.form, d.doseUnit);
                               const finalQty = d.quantity != null ? d.quantity : (d.dispenseQty || stockUnits);
-                              const label = formatDispenseLabel(finalQty, d.unit);
+                              const label = isSyrup ? `${finalQty} ml` : formatDispenseLabel(finalQty, d.unit);
                               return (
                                 <div className="flex flex-col items-center">
                                   <span className="px-2.5 py-1 rounded-md bg-primary/10 text-primary border border-primary/20 text-xs font-mono">
                                     {label}
                                   </span>
-                                  {d.packSize && d.packSize > 1 ? (
+                                  {!isSyrup && d.packSize && d.packSize > 1 ? (
                                     <span className="text-[10px] text-muted-foreground mt-0.5 font-normal">
                                       ({doseUnits} {d.doseUnit || "units"})
                                     </span>
@@ -1822,7 +1980,7 @@ export default function ConsultationPage() {
                 {isCompleting ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" /> Saving...</> : <><CheckCircle2 className="w-5 h-5 mr-2" /> Next Patient</>}
               </Button>
               {isOpdDoctor && (selectedFee === null || selectedFee <= 0) && (
-                <div className="absolute -top-9 left-1/2 -translate-x-1/2 bg-slate-900 text-white text-[11px] px-2.5 py-1 rounded shadow-lg whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none z-50">
+                <div className="absolute -top-9 left-1/2 -translate-x-1/2 bg-slate-900 dark:bg-slate-800 text-white text-[11px] px-2.5 py-1 rounded shadow-lg whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none z-50 border border-slate-700/50">
                   Select a preset or enter a custom fee to enable Next Patient
                 </div>
               )}
@@ -1834,17 +1992,21 @@ export default function ConsultationPage() {
       <LabOrderModal
         isOpen={isLabModalOpen}
         onClose={() => setIsLabModalOpen(false)}
+        token={token || undefined}
         onConfirm={(tests, urgent) => {
           setSelectedTests(tests);
           setIsUrgent(urgent);
         }}
         initialSelectedTests={selectedTests}
         initialIsUrgent={isUrgent}
+        alreadyBookedTestIds={alreadyBookedTestIds}
+        alreadyBookedTestNames={alreadyBookedTestNames}
       />
 
       <ExtraServiceOrderModal
         isOpen={isExtraServiceModalOpen}
         onClose={() => setIsExtraServiceModalOpen(false)}
+        token={token || undefined}
         onConfirm={(services) => {
           setSelectedExtraServices(services);
         }}

@@ -1,23 +1,37 @@
-import { useCallback } from 'react';
-import { hardwareService } from '@/services/hardware.service';
+'use client';
+
+import { useCallback, useEffect } from 'react';
 import { poleDisplayService } from '@/services/pole-display.service';
+import { hardwareService } from '@/services/hardware.service';
 
 export function usePoleDisplay(enabled: boolean = true) {
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      poleDisplayService.loadConfig();
+      const savedBridge = localStorage.getItem('node_print_url');
+      if (savedBridge) {
+        hardwareService.setBridgeUrl(savedBridge);
+      }
+    }
+  }, [enabled]);
+
   const showAmount = useCallback(
     async (amount: number, label: string = 'TOTAL DUE:') => {
       if (!enabled) return;
-
-      const config = hardwareService.getPoleDisplayConfig();
-      if (!config.enabled || config.mode === 'DISABLED' || config.mode === 'DUAL_SCREEN') {
-        return;
-      }
-
-      if (config.protocol === 'PRICE_DISPLAY') {
-        await hardwareService.sendPolePriceDisplay(amount, 'TOTAL');
-      } else {
-        const line1 = poleDisplayService.centerText(config.storeName || 'SL MediFlow', 20);
-        const line2 = poleDisplayService.makeTwoColumnLine(label, `Rs.${amount.toFixed(2)}`, 20);
-        await hardwareService.sendPoleDisplayText(line1, line2);
+      try {
+        const cfg = poleDisplayService.loadConfig();
+        if (cfg.protocol === 'PRICE_DISPLAY') {
+          await poleDisplayService.sendPriceDisplay(amount, 'TOTAL');
+          return;
+        }
+        const formatted = poleDisplayService.makeTwoColumnLine(
+          label,
+          `Rs.${amount.toLocaleString()}`,
+          20
+        );
+        await poleDisplayService.sendLines(formatted, poleDisplayService.centerText('PLEASE PAY', 20));
+      } catch {
+        // Silently ignore if bridge / serial device is offline
       }
     },
     [enabled]
@@ -25,8 +39,15 @@ export function usePoleDisplay(enabled: boolean = true) {
 
   const clearDisplay = useCallback(async () => {
     if (!enabled) return;
-    await hardwareService.clearPoleDisplay();
+    try {
+      await poleDisplayService.clearDisplay();
+    } catch {
+      // Silently ignore
+    }
   }, [enabled]);
 
-  return { showAmount, clearDisplay };
+  return {
+    showAmount,
+    clearDisplay,
+  };
 }

@@ -22,6 +22,7 @@ export function ScheduleConflictForm({ doctor, onComplete, selectedDate }: { doc
 
   const [formData, setFormData] = useState({
     date: (selectedDate || new Date()).toLocaleDateString('en-CA', { timeZone: 'Asia/Colombo' }),
+    until: "",
     startTime: "09:00",
     endTime: "12:00",
     type: "General Consultation",
@@ -31,6 +32,7 @@ export function ScheduleConflictForm({ doctor, onComplete, selectedDate }: { doc
   });
 
   const toggleDay = (day: string) => {
+    setConflictWarning(null);
     setFormData(p => ({
       ...p,
       days: p.days.includes(day) ? p.days.filter(d => d !== day) : [...p.days, day]
@@ -42,8 +44,8 @@ export function ScheduleConflictForm({ doctor, onComplete, selectedDate }: { doc
     return false;
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSubmit = async (e?: React.FormEvent, options?: { ignoreConflict?: boolean; override?: boolean }) => {
+    if (e && e.preventDefault) e.preventDefault();
     setIsLoading(true);
 
     try {
@@ -58,13 +60,15 @@ export function ScheduleConflictForm({ doctor, onComplete, selectedDate }: { doc
           ...formData,
           room: selectedRoom?.roomNumber || "",
           roomId: selectedRoom?.id || undefined,
-          isRecurring
+          isRecurring,
+          ignoreConflict: options?.ignoreConflict === true,
+          override: options?.override === true
         })
       });
 
       if (res.status === 409) {
         const errorData = await res.json();
-        setConflictWarning(errorData.error);
+        setConflictWarning(errorData.error || errorData.message || "Schedule conflict detected.");
         setIsLoading(false);
         return;
       }
@@ -105,11 +109,27 @@ export function ScheduleConflictForm({ doctor, onComplete, selectedDate }: { doc
 
           <div className="flex gap-4 p-2 bg-muted/30 rounded-lg">
             <Label className="flex items-center gap-2 cursor-pointer">
-              <input type="radio" checked={!isRecurring} onChange={() => setIsRecurring(false)} className="accent-primary" />
+              <input
+                type="radio"
+                checked={!isRecurring}
+                onChange={() => {
+                  setConflictWarning(null);
+                  setIsRecurring(false);
+                }}
+                className="accent-primary"
+              />
               One-time
             </Label>
             <Label className="flex items-center gap-2 cursor-pointer">
-              <input type="radio" checked={isRecurring} onChange={() => setIsRecurring(true)} className="accent-primary" />
+              <input
+                type="radio"
+                checked={isRecurring}
+                onChange={() => {
+                  setConflictWarning(null);
+                  setIsRecurring(true);
+                }}
+                className="accent-primary"
+              />
               Recurring
             </Label>
           </div>
@@ -117,7 +137,15 @@ export function ScheduleConflictForm({ doctor, onComplete, selectedDate }: { doc
           {!isRecurring ? (
             <div className="space-y-2">
               <Label>Date</Label>
-              <Input type="date" required value={formData.date} onChange={e => setFormData(p => ({ ...p, date: e.target.value }))} />
+              <Input
+                type="date"
+                required
+                value={formData.date}
+                onChange={e => {
+                  setConflictWarning(null);
+                  setFormData(p => ({ ...p, date: e.target.value }));
+                }}
+              />
             </div>
           ) : (
             <div className="space-y-3 p-3 border border-border rounded-lg bg-card">
@@ -137,15 +165,59 @@ export function ScheduleConflictForm({ doctor, onComplete, selectedDate }: { doc
                 ))}
               </div>
               <div className="grid grid-cols-2 gap-4 mt-2">
-                <div><Label>From</Label><Input type="date" /></div>
-                <div><Label>Until</Label><Input type="date" /></div>
+                <div>
+                  <Label>From</Label>
+                  <Input
+                    type="date"
+                    required
+                    value={formData.date}
+                    onChange={e => {
+                      setConflictWarning(null);
+                      setFormData(p => ({ ...p, date: e.target.value }));
+                    }}
+                  />
+                </div>
+                <div>
+                  <Label>Until</Label>
+                  <Input
+                    type="date"
+                    value={formData.until}
+                    placeholder="Optional"
+                    onChange={e => {
+                      setConflictWarning(null);
+                      setFormData(p => ({ ...p, until: e.target.value }));
+                    }}
+                  />
+                </div>
               </div>
             </div>
           )}
 
           <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-2"><Label>Start Time</Label><Input type="time" required value={formData.startTime} onChange={e => setFormData(p => ({ ...p, startTime: e.target.value }))}/></div>
-            <div className="space-y-2"><Label>End Time</Label><Input type="time" required value={formData.endTime} onChange={e => setFormData(p => ({ ...p, endTime: e.target.value }))}/></div>
+            <div className="space-y-2">
+              <Label>Start Time</Label>
+              <Input
+                type="time"
+                required
+                value={formData.startTime}
+                onChange={e => {
+                  setConflictWarning(null);
+                  setFormData(p => ({ ...p, startTime: e.target.value }));
+                }}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>End Time</Label>
+              <Input
+                type="time"
+                required
+                value={formData.endTime}
+                onChange={e => {
+                  setConflictWarning(null);
+                  setFormData(p => ({ ...p, endTime: e.target.value }));
+                }}
+              />
+            </div>
           </div>
 
           <div className="grid grid-cols-2 gap-4">
@@ -176,12 +248,49 @@ export function ScheduleConflictForm({ doctor, onComplete, selectedDate }: { doc
             <div className="space-y-2"><Label>Interval (min)</Label><Input type="number" required value={formData.interval} onChange={e => setFormData(p => ({ ...p, interval: Number(e.target.value) }))}/></div>
           </div>
 
-          <div className="pt-4 flex justify-end">
-            <Button type="submit" disabled={isLoading} className="gap-2">
-              {isLoading && <Loader2 className="w-4 h-4 animate-spin" />}
-              {conflictWarning ? "Ignore & Save Anyway" : "Create Schedule"}
-            </Button>
-          </div>
+          {conflictWarning ? (
+            <div className="pt-2 space-y-3">
+              <div className="flex flex-col sm:flex-row gap-2 justify-end">
+                <Button
+                  type="button"
+                  variant="outline"
+                  data-testid="btn-schedule-cancel"
+                  onClick={() => setConflictWarning(null)}
+                  disabled={isLoading}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="border-amber-500/40 text-amber-700 dark:text-amber-400 hover:bg-amber-500/10"
+                  data-testid="btn-schedule-ignore"
+                  onClick={() => handleSubmit(undefined, { ignoreConflict: true })}
+                  disabled={isLoading}
+                >
+                  {isLoading && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+                  Ignore Conflict & Save
+                </Button>
+                <Button
+                  type="button"
+                  className="bg-red-600 hover:bg-red-700 text-white"
+                  data-testid="btn-schedule-override"
+                  onClick={() => handleSubmit(undefined, { override: true })}
+                  disabled={isLoading}
+                >
+                  {isLoading && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+                  Override Existing Schedule
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <div className="pt-4 flex justify-end">
+              <Button type="submit" disabled={isLoading} className="gap-2">
+                {isLoading && <Loader2 className="w-4 h-4 animate-spin" />}
+                Create Schedule
+              </Button>
+            </div>
+          )}
         </form>
       </DialogContent>
 

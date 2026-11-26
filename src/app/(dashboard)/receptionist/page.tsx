@@ -100,6 +100,25 @@ export default function ReceptionistOverview() {
         body: JSON.stringify({ roomId })
       });
 
+      if (res.status === 409) {
+        const error = await res.json();
+        if (confirm(`${error.message || "Room conflict detected."}\n\nDo you want to override and claim this room?`)) {
+          const overrideRes = await fetch(`/api/receptionist/doctors/${selectedDoctorId}/arrive`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ roomId, override: true })
+          });
+          if (overrideRes.ok) {
+            toast.success("Doctor marked as arrived (Room Overridden)");
+            setIsArrivalModalOpen(false);
+            setRoomId("");
+            fetchDashboardData();
+            return;
+          }
+        }
+        return;
+      }
+
       if (res.ok) {
         toast.success("Doctor marked as arrived");
         setIsArrivalModalOpen(false);

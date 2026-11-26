@@ -14,6 +14,15 @@ export type CartItem = {
   instructions?: string;
   unit?: string;
   packSize?: number;
+  department?: string;
+  isNewAddition?: boolean;
+  isMedicine?: boolean;
+  /** Syrup/liquid pricing fields */
+  isSyrup?: boolean;
+  bottlePrice?: number;
+  syrupVolumeMl?: number;
+  syrupPricePerMl?: number;
+  syrupLineTotal?: number;
 };
 
 export type SyncState = {
@@ -39,10 +48,10 @@ export function useCartSync(isSender = false) {
   useEffect(() => {
     if (typeof window === "undefined") return;
 
-    const token = localStorage.getItem("mediflow_token") || localStorage.getItem("amaz_token");
+
     const baseUrl = process.env.NEXT_PUBLIC_API_URL?.replace('/api', '') || "http://localhost:3001";
     const s = io(baseUrl, {
-      auth: { token }
+      withCredentials: true
     });
     setSocket(s);
 
@@ -85,9 +94,13 @@ export type TokenPayload = {
   gender?: string;
   patientName: string;
   patientPhone: string;
+  age?: string;
+  patientAge?: string | number;
   ageFallback?: number;
   doctorId: string | null;
   doctorName?: string;
+  roomNumber?: string;
+  roomId?: string;
   doctorFee?: number;
   doctorTokenNumber?: number;
   isUpfront?: boolean;
@@ -108,12 +121,15 @@ export type TokenPayload = {
 export type AppointmentPayload = {
   appointmentId: string;
   doctorName?: string;
+  roomNumber?: string;
   patientName?: string;
+  patientAge?: string | number;
   tokenNumber: string;
   fee: number;
   isUpfront: boolean;
   invoice?: any;
   allAppointments?: any[];
+  bookingReference?: string;
 };
 
 let globalBc: BroadcastChannel | null = null;
@@ -145,6 +161,8 @@ const dispatchRxPosMessage = (msg: any) => {
 export type RxMetaPayload = {
   doctorName?: string;
   patientName?: string;
+  patientPhone?: string;
+  patientAge?: string | number;
   bookingReference?: string;
   consultationFee?: number;
   invoice?: any;

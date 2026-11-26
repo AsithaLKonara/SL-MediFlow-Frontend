@@ -10,6 +10,7 @@ import { Search, PackageCheck, Banknote } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { io } from "socket.io-client";
 import { useBarcodeScanner } from "@/hooks/useBarcodeScanner";
+import { isSyrupMedication, getSyrupPerMlPrice } from "@/lib/prescriptionUtils";
 
 interface Drug {
   id: string;
@@ -21,6 +22,38 @@ interface Drug {
   dispenseQty: number;
   unitPrice: number;
 }
+
+const formatDrugItem = (i: any): Drug => {
+  const med = i.medicine;
+  const activeBatch = med?.stockBatches?.find((b: any) => (b.currentQuantity ?? 0) > 0);
+  const bottlePrice = (i.unitPrice && i.unitPrice > 0)
+    ? i.unitPrice
+    : (activeBatch ? activeBatch.unitPrice : (med?.stockBatches?.[0]?.unitPrice ?? (med?.retailPrice || 0)));
+  const packSize = med?.packSize ?? 1;
+  const isSyrup = isSyrupMedication({
+    form: i.form || med?.form,
+    unit: i.unit || med?.unit,
+    doseUnit: i.doseUnit,
+    packSize
+  });
+  const effectiveUnitPrice = isSyrup && packSize > 1
+    ? getSyrupPerMlPrice(bottlePrice, packSize)
+    : bottlePrice;
+
+  const prescribedQty = i.dispenseQty || (parseInt(i.duration) * (parseInt(i.frequency) || 1)) || 10;
+  const dispenseQty = i.dispenseQty || prescribedQty;
+
+  return {
+    id: i.id,
+    name: i.drugName || med?.name || "Medicine",
+    strength: i.strength || med?.strength || null,
+    form: med?.form || null,
+    unit: isSyrup ? "ml" : (med?.unit || "Unit"),
+    prescribedQty,
+    dispenseQty,
+    unitPrice: effectiveUnitPrice
+  };
+};
 
 interface Prescription {
   id: string;
@@ -49,17 +82,7 @@ export default function PharmacyDashboardPage() {
         
         const formatRxData = (rx: any): Prescription => ({
           ...rx,
-          drugs: (rx.items || []).map((i: any) => ({
-            id: i.id,
-            medicineId: i.medicineId,
-            name: i.drugName || i.medicine?.name || "Medicine",
-            strength: i.strength || i.medicine?.strength || null,
-            form: i.medicine?.form || null,
-            unit: i.medicine?.unit || "Unit",
-            prescribedQty: i.dispenseQty || (parseInt(i.duration) * (parseInt(i.frequency) || 1)) || 10,
-            dispenseQty: i.dispenseQty || (parseInt(i.duration) * (parseInt(i.frequency) || 1)) || 10,
-            unitPrice: i.medicine?.stockBatches?.[0]?.unitPrice || 0
-          }))
+          drugs: (rx.items || []).map(formatDrugItem)
         });
 
         if (type === "PRESCRIPTION") {
@@ -135,17 +158,7 @@ export default function PharmacyDashboardPage() {
         // Map backend PrescriptionItem to Drug interface expected by UI
         const mapped = data.map((p: any) => ({
           ...p,
-          drugs: p.items.map((i: any) => ({
-            id: i.id,
-            medicineId: i.medicineId,
-            name: i.drugName,
-            strength: i.strength || i.medicine?.strength || null,
-            form: i.medicine?.form || null,
-            unit: i.medicine?.unit || "Unit",
-            prescribedQty: i.dispenseQty || (parseInt(i.duration) * (parseInt(i.frequency) || 1)) || 10,
-            dispenseQty: i.dispenseQty || (parseInt(i.duration) * (parseInt(i.frequency) || 1)) || 10,
-            unitPrice: i.medicine?.stockBatches?.[0]?.unitPrice || 0
-          }))
+          drugs: p.items.map(formatDrugItem)
         }));
         setPrescriptions(mapped);
       }

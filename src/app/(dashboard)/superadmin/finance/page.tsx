@@ -39,15 +39,44 @@ interface FinanceData {
 }
 
 interface Expense {
-  id: string; category: string; amount: number;
-  description: string; status: string; date: string;
+  id: string;
+  category: string;
+  amount: number;
+  description: string;
+  status: string;
+  date: string;
+  paymentMethod?: string;
+  receiptNumber?: string;
+  shiftId?: string;
+  user?: {
+    id: string;
+    fullName: string;
+    email?: string;
+    Role?: { name: string };
+  };
+  shift?: {
+    id: string;
+    openedAt: string;
+    status: string;
+  };
 }
 
 interface Shift {
-  id: string; cashier: string; openedAt: string; closedAt: string | null;
-  startingFloat: number; cashTotal?: number; cardTotal?: number; totalSales?: number;
-  cashRefunds?: number; expectedCash: number; actualCash: number | null;
-  variance: number | null; status: string;
+  id: string;
+  cashier: string;
+  openedAt: string;
+  closedAt: string | null;
+  startingFloat: number;
+  cashTotal?: number;
+  cardTotal?: number;
+  totalSales?: number;
+  cashRefunds?: number;
+  cashExpenses?: number;
+  totalExpenses?: number;
+  expectedCash: number;
+  actualCash: number | null;
+  variance: number | null;
+  status: string;
 }
 
 interface Pagination { page: number; limit: number; total: number; totalPages: number; }
@@ -143,9 +172,13 @@ function FilterBar({ searchQuery, onSearchChange, searchPlaceholder, selects, on
 // ─── Status / Type Badges ─────────────────────────────────────────────────────
 
 function TxTypeBadge({ type }: { type: string }) {
-  return type === 'INCOME'
-    ? <Badge variant="outline" className="text-green-600 dark:text-green-400 bg-green-500/10 border-green-500/20">INCOME</Badge>
-    : <Badge variant="outline" className="text-red-600 dark:text-red-400 bg-red-500/10 border-red-500/20">EXPENSE</Badge>;
+  if (type === 'INCOME') {
+    return <Badge variant="outline" className="text-green-600 dark:text-green-400 bg-green-500/10 border-green-500/20">INCOME</Badge>;
+  }
+  if (type === 'REFUND') {
+    return <Badge variant="outline" className="text-red-600 dark:text-red-400 bg-red-500/15 border-red-500/30 font-semibold">REFUND</Badge>;
+  }
+  return <Badge variant="outline" className="text-red-600 dark:text-red-400 bg-red-500/10 border-red-500/20">EXPENSE</Badge>;
 }
 
 function StatusBadge({ status }: { status: string }) {
@@ -153,8 +186,8 @@ function StatusBadge({ status }: { status: string }) {
     ? "bg-muted/50 text-foreground/80"
     : status === 'PENDING'
       ? "bg-amber-500/10 text-amber-600 dark:text-amber-400"
-      : status === 'REFUNDED'
-        ? "bg-blue-500/10 text-blue-600"
+      : (status === 'REFUNDED' || status === 'CANCELLED')
+        ? "bg-red-500/15 text-red-600 dark:text-red-400 border border-red-500/30 font-semibold"
         : "bg-muted/50";
   return <Badge variant="secondary" className={cls}>{status}</Badge>;
 }
@@ -420,16 +453,21 @@ export default function FinancePage() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {data.transactions.map((trx) => (
-                    <TableRow key={trx.id}>
-                      <TableCell className="font-medium">{trx.id}</TableCell>
-                      <TableCell className="text-muted-foreground">{new Date(trx.date).toLocaleString()}</TableCell>
-                      <TableCell>{trx.category}</TableCell>
-                      <TableCell><TxTypeBadge type={trx.type} /></TableCell>
-                      <TableCell className="text-right font-bold text-[#3A3435] dark:text-gray-100">LKR {trx.amount.toLocaleString()}</TableCell>
-                      <TableCell><StatusBadge status={trx.status} /></TableCell>
-                    </TableRow>
-                  ))}
+                  {data.transactions.map((trx) => {
+                    const isNegative = trx.type === 'EXPENSE' || trx.type === 'REFUND' || trx.status === 'REFUNDED';
+                    return (
+                      <TableRow key={trx.id}>
+                        <TableCell className="font-medium">{trx.id}</TableCell>
+                        <TableCell className="text-muted-foreground">{new Date(trx.date).toLocaleString()}</TableCell>
+                        <TableCell>{trx.category}</TableCell>
+                        <TableCell><TxTypeBadge type={trx.type} /></TableCell>
+                        <TableCell className={`text-right font-bold ${isNegative ? 'text-red-600 dark:text-red-400' : 'text-green-600 dark:text-green-400'}`}>
+                          {isNegative ? '-' : '+'} LKR {trx.amount.toLocaleString()}
+                        </TableCell>
+                        <TableCell><StatusBadge status={trx.status} /></TableCell>
+                      </TableRow>
+                    );
+                  })}
                 </TableBody>
               </Table>
             </CardContent>
@@ -450,7 +488,7 @@ export default function FinancePage() {
             onSearchChange={setTxSearch}
             searchPlaceholder="Search by category or ID..."
             selects={[
-              { key: "type", label: "Type", value: txType, options: [{ value: "INCOME", label: "Income" }, { value: "EXPENSE", label: "Expense" }] },
+              { key: "type", label: "Type", value: txType, options: [{ value: "INCOME", label: "Income" }, { value: "EXPENSE", label: "Expense" }, { value: "REFUND", label: "Refund" }] },
               { key: "status", label: "Status", value: txStatus, options: [{ value: "COMPLETED", label: "Completed" }, { value: "PENDING", label: "Pending" }, { value: "REFUNDED", label: "Refunded" }] },
             ]}
             onSelectChange={(key, val) => {
@@ -485,19 +523,22 @@ export default function FinancePage() {
                     <TableBody>
                       {txData.length === 0 ? (
                         <TableRow><TableCell colSpan={7} className="text-center py-12 text-muted-foreground">No transactions match your filters.</TableCell></TableRow>
-                      ) : txData.map((trx, i) => (
-                        <TableRow key={trx.fullId || i}>
-                          <TableCell className="pl-6 font-mono text-xs text-muted-foreground">{trx.id}</TableCell>
-                          <TableCell className="text-muted-foreground text-sm whitespace-nowrap">{new Date(trx.date).toLocaleString()}</TableCell>
-                          <TableCell><Badge variant="outline" className="text-xs">{trx.category}</Badge></TableCell>
-                          <TableCell className="text-muted-foreground text-sm max-w-[200px] truncate">{trx.description || "—"}</TableCell>
-                          <TableCell><TxTypeBadge type={trx.type} /></TableCell>
-                          <TableCell className={`text-right font-bold ${trx.type === 'INCOME' ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}>
-                            {trx.type === 'INCOME' ? '+' : '-'}{trx.amount.toLocaleString()}
-                          </TableCell>
-                          <TableCell><StatusBadge status={trx.status} /></TableCell>
-                        </TableRow>
-                      ))}
+                      ) : txData.map((trx, i) => {
+                        const isNegative = trx.type === 'EXPENSE' || trx.type === 'REFUND' || trx.status === 'REFUNDED';
+                        return (
+                          <TableRow key={trx.fullId || i}>
+                            <TableCell className="pl-6 font-mono text-xs text-muted-foreground">{trx.id}</TableCell>
+                            <TableCell className="text-muted-foreground text-sm whitespace-nowrap">{new Date(trx.date).toLocaleString()}</TableCell>
+                            <TableCell><Badge variant="outline" className="text-xs">{trx.category}</Badge></TableCell>
+                            <TableCell className="text-muted-foreground text-sm max-w-[200px] truncate">{trx.description || "—"}</TableCell>
+                            <TableCell><TxTypeBadge type={trx.type} /></TableCell>
+                            <TableCell className={`text-right font-bold ${isNegative ? 'text-red-600 dark:text-red-400' : 'text-green-600 dark:text-green-400'}`}>
+                              {isNegative ? '-' : '+'}{trx.amount.toLocaleString()}
+                            </TableCell>
+                            <TableCell><StatusBadge status={trx.status} /></TableCell>
+                          </TableRow>
+                        );
+                      })}
                     </TableBody>
                   </Table>
                 </div>
@@ -557,18 +598,29 @@ export default function FinancePage() {
                         <TableHead className="pl-6">Date</TableHead>
                         <TableHead>Category</TableHead>
                         <TableHead>Description</TableHead>
+                        <TableHead>Recorded By / Cashier</TableHead>
+                        <TableHead>Shift / Ref</TableHead>
                         <TableHead className="text-right">Amount (LKR)</TableHead>
                         <TableHead>Status</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
                       {expData.length === 0 ? (
-                        <TableRow><TableCell colSpan={5} className="text-center py-12 text-muted-foreground">No expenses match your filters.</TableCell></TableRow>
+                        <TableRow><TableCell colSpan={7} className="text-center py-12 text-muted-foreground">No expenses match your filters.</TableCell></TableRow>
                       ) : expData.map((exp) => (
                         <TableRow key={exp.id}>
                           <TableCell className="pl-6 text-muted-foreground whitespace-nowrap text-sm">{new Date(exp.date).toLocaleDateString()}</TableCell>
                           <TableCell><Badge variant="outline" className="text-xs">{exp.category}</Badge></TableCell>
-                          <TableCell className="max-w-[280px] truncate text-sm text-muted-foreground" title={exp.description}>{exp.description}</TableCell>
+                          <TableCell className="max-w-[240px] truncate text-sm text-muted-foreground" title={exp.description}>{exp.description}</TableCell>
+                          <TableCell className="whitespace-nowrap">
+                            <span className="font-medium text-xs text-foreground">{exp.user?.fullName || "Admin / Office"}</span>
+                            {exp.user?.Role?.name && (
+                              <Badge variant="secondary" className="ml-1.5 text-[10px] py-0 px-1">{exp.user.Role.name}</Badge>
+                            )}
+                          </TableCell>
+                          <TableCell className="whitespace-nowrap font-mono text-xs text-muted-foreground">
+                            {exp.shift ? `SH-${exp.shift.id.slice(0, 8).toUpperCase()}` : (exp.receiptNumber || "—")}
+                          </TableCell>
                           <TableCell className="text-right font-bold text-red-600 dark:text-red-400">
                             {exp.amount.toLocaleString()}
                           </TableCell>
@@ -609,6 +661,7 @@ export default function FinancePage() {
                         <TableHead className="text-right">Cash Sales</TableHead>
                         <TableHead className="text-right">Card / Digital</TableHead>
                         <TableHead className="text-right">Total Sales</TableHead>
+                        <TableHead className="text-right">Shift Expenses</TableHead>
                         <TableHead className="text-right">Expected in Drawer</TableHead>
                         <TableHead className="text-right">Declared Cash</TableHead>
                         <TableHead className="text-right">Variance</TableHead>
@@ -617,7 +670,7 @@ export default function FinancePage() {
                     </TableHeader>
                     <TableBody>
                       {shifts.length === 0 ? (
-                        <TableRow><TableCell colSpan={10} className="text-center py-12 text-muted-foreground">No shifts recorded yet.</TableCell></TableRow>
+                        <TableRow><TableCell colSpan={11} className="text-center py-12 text-muted-foreground">No shifts recorded yet.</TableCell></TableRow>
                       ) : shifts.map((s) => {
                         const cashSales = s.cashTotal ?? 0;
                         const cardSales = s.cardTotal ?? 0;
@@ -635,6 +688,9 @@ export default function FinancePage() {
                             <TableCell className="text-right font-medium text-emerald-600 dark:text-emerald-400">LKR {cashSales.toLocaleString()}</TableCell>
                             <TableCell className="text-right font-medium text-blue-600 dark:text-blue-400">LKR {cardSales.toLocaleString()}</TableCell>
                             <TableCell className="text-right font-bold text-foreground">LKR {totalSales.toLocaleString()}</TableCell>
+                            <TableCell className="text-right font-medium text-rose-600 dark:text-rose-400">
+                              {(s.cashExpenses || s.totalExpenses) ? `-LKR ${(s.cashExpenses || s.totalExpenses || 0).toLocaleString()}` : "—"}
+                            </TableCell>
                             <TableCell className="text-right font-medium text-amber-600 dark:text-amber-400">
                               LKR {s.expectedCash.toLocaleString()}
                               <span className="block text-[10px] text-muted-foreground font-normal">(Float + Cash)</span>

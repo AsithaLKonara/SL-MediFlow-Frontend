@@ -1,13 +1,48 @@
-import { useState, useEffect, useCallback } from 'react';
+'use client';
+
+import { useState, useCallback, useSyncExternalStore } from 'react';
 import { toast } from 'sonner';
-import { hardwareService, CustomerDisplayState } from '@/services/hardware.service';
 import {
-  PoleDisplayConfig,
-  PriceDisplayIndicator,
+  hardwareService,
+  type CustomerDisplayState,
+} from '@/services/hardware.service';
+import {
   poleDisplayService,
+  DEFAULT_POLE_DISPLAY_CONFIG,
+  type PoleDisplayConfig,
+  type PriceDisplayIndicator,
 } from '@/services/pole-display.service';
 
+const emptySubscribe = () => () => {};
+
 export function useHardware() {
+  const poleConfig = useSyncExternalStore(
+    poleDisplayService.subscribe,
+    poleDisplayService.getSnapshot,
+    () => DEFAULT_POLE_DISPLAY_CONFIG
+  );
+
+  const isPoleSerialConnected = useSyncExternalStore(
+    poleDisplayService.subscribe,
+    () => poleDisplayService.isWebSerialConnected(),
+    () => false
+  );
+
+  const isWebSerialSupported = useSyncExternalStore(
+    emptySubscribe,
+    () => hardwareService.isWebSerialSupported(),
+    () => false
+  );
+
+  const [availablePorts, setAvailablePorts] = useState<string[]>([
+    'COM1',
+    'COM2',
+    'COM3',
+    'COM4',
+    'COM5',
+    'COM6',
+  ]);
+
   const [bridgeStatus, setBridgeStatus] = useState<{
     online: boolean;
     printers: string[];
@@ -20,21 +55,6 @@ export function useHardware() {
     checking: true,
   });
 
-  const [poleConfig, setPoleConfig] = useState<PoleDisplayConfig>(() =>
-    hardwareService.getPoleDisplayConfig()
-  );
-  const [isPoleSerialConnected, setIsPoleSerialConnected] = useState(() =>
-    hardwareService.isPoleDisplaySerialConnected()
-  );
-  const [availablePorts, setAvailablePorts] = useState<string[]>([
-    'COM1',
-    'COM2',
-    'COM3',
-    'COM4',
-    'COM5',
-    'COM6',
-  ]);
-
   const refreshBridge = useCallback(async () => {
     setBridgeStatus((prev) => ({ ...prev, checking: true }));
     const health = await hardwareService.checkBridgeHealth();
@@ -46,46 +66,25 @@ export function useHardware() {
     });
   }, []);
 
-  useEffect(() => {
-    let active = true;
-    const poll = async () => {
-      const health = await hardwareService.checkBridgeHealth();
-      if (!active) return;
-      setBridgeStatus({
-        online: health.online,
-        printers: health.printers,
-        latencyMs: health.latencyMs,
-        checking: false,
-      });
-    };
-    void poll();
-    const interval = setInterval(() => {
-      void poll();
-    }, 30000);
-    return () => {
-      active = false;
-      clearInterval(interval);
-    };
+  const reloadPoleConfig = useCallback(() => {
+    const loaded = poleDisplayService.loadConfig();
+    return loaded;
   }, []);
 
   const broadcastDisplay = useCallback((state: CustomerDisplayState) => {
     hardwareService.updateCustomerDisplay(state);
   }, []);
 
-  const launchCustomerDisplay = useCallback((route?: string) => {
-    hardwareService.openCustomerDisplayWindow(route);
+  const launchCustomerDisplay = useCallback(async (path = '/customer-display') => {
+    return await hardwareService.openCustomerDisplayWindow(path);
   }, []);
 
   const updatePoleConfig = useCallback((newCfg: Partial<PoleDisplayConfig>) => {
-    const updated = hardwareService.savePoleDisplayConfig(newCfg);
-    setPoleConfig(updated);
-    return updated;
+    return hardwareService.savePoleDisplayConfig(newCfg);
   }, []);
 
-  const reloadPoleConfig = useCallback(() => {
-    const loaded = poleDisplayService.loadConfig();
-    setPoleConfig(loaded);
-    return loaded;
+  const setBridgeUrl = useCallback((url: string) => {
+    hardwareService.setBridgeUrl(url);
   }, []);
 
   const refreshSerialPorts = useCallback(async () => {
@@ -93,34 +92,34 @@ export function useHardware() {
     if (ports && ports.length > 0) {
       setAvailablePorts(ports);
     }
+    return ports;
   }, []);
 
-  const connectPoleSerial = useCallback(async () => {
+  const connectPoleSerial = useCallback(async (): Promise<boolean> => {
     try {
       const ok = await hardwareService.connectPoleDisplaySerial(poleConfig.baudRate);
-      setIsPoleSerialConnected(ok);
       if (ok) {
-        toast.success('WebSerial COM port connected for Pole Display.');
-      } else {
-        toast.error('WebSerial port selection cancelled or failed to open.');
+        toast.success('Connected to pole display COM port via WebSerial.');
       }
       return ok;
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Failed to connect to pole display port.';
+      const msg =
+        err instanceof Error ? err.message : 'Failed to connect to pole display COM port.';
       toast.error(msg);
-      setIsPoleSerialConnected(false);
       return false;
     }
   }, [poleConfig.baudRate]);
 
   const disconnectPoleSerial = useCallback(async () => {
     await hardwareService.disconnectPoleDisplaySerial();
-    setIsPoleSerialConnected(false);
-    toast.info('WebSerial port disconnected.');
   }, []);
 
   const sendPoleText = useCallback(async (line1: string, line2: string): Promise<boolean> => {
     return await hardwareService.sendPoleDisplayText(line1, line2);
+  }, []);
+
+  const clearPole = useCallback(async (): Promise<boolean> => {
+    return await hardwareService.clearPoleDisplay();
   }, []);
 
   const sendPolePrice = useCallback(
@@ -137,12 +136,8 @@ export function useHardware() {
     return await hardwareService.sendPoleDiagnosticTest();
   }, []);
 
-  const clearPole = useCallback(async (): Promise<boolean> => {
-    return await hardwareService.clearPoleDisplay();
-  }, []);
-
   const testPoleScreen = useCallback(
-    async (mode: 'welcome' | 'item' | 'payment' | 'completed') => {
+    async (mode: 'welcome' | 'item' | 'payment' | 'completed'): Promise<boolean> => {
       if (poleConfig.protocol === 'PRICE_DISPLAY') {
         switch (mode) {
           case 'welcome':
@@ -159,13 +154,13 @@ export function useHardware() {
       switch (mode) {
         case 'welcome': {
           const welcome = poleDisplayService.formatIdle(
-            poleConfig.storeName || 'SL MediFlow',
-            poleConfig.welcomeMessage || 'WELCOME! THANK YOU'
+            poleConfig.storeName || DEFAULT_POLE_DISPLAY_CONFIG.storeName,
+            poleConfig.welcomeMessage || DEFAULT_POLE_DISPLAY_CONFIG.welcomeMessage
           );
           return await sendPoleText(welcome.line1, welcome.line2);
         }
         case 'item': {
-          const item = poleDisplayService.formatItem('Paracetamol 500mg', 750.0, 2, 1500.0);
+          const item = poleDisplayService.formatItem('OPD Consultation', 750.0, 2, 1500.0);
           return await sendPoleText(item.line1, item.line2);
         }
         case 'payment': {
@@ -184,11 +179,11 @@ export function useHardware() {
   return {
     bridgeStatus,
     refreshBridge,
+    reloadPoleConfig,
     broadcastDisplay,
     launchCustomerDisplay,
     poleConfig,
     updatePoleConfig,
-    reloadPoleConfig,
     isPoleSerialConnected,
     connectPoleSerial,
     disconnectPoleSerial,
@@ -199,7 +194,8 @@ export function useHardware() {
     sendDiagnosticTest,
     clearPole,
     testPoleScreen,
-    isWebSerialSupported: hardwareService.isWebSerialSupported(),
+    isWebSerialSupported,
+    setBridgeUrl,
   };
 }
 

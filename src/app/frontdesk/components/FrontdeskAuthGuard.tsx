@@ -27,6 +27,12 @@ export function FrontdeskAuthGuard({ children }: { children: React.ReactNode }) 
           if (!allowedPaths.some(p => pathname === p || pathname.startsWith(p + "/"))) {
             router.push("/frontdesk");
           }
+        } else if (role === "pharmacist") {
+          // Only allow pharmacist to hit root, pharmacy dashboard, hr, and settings
+          const allowedPaths = ["/frontdesk", "/frontdesk/pharmacy", "/frontdesk/hr", "/frontdesk/settings"];
+          if (!allowedPaths.some(p => pathname === p || pathname.startsWith(p + "/"))) {
+            router.push("/frontdesk");
+          }
         }
       }
     }

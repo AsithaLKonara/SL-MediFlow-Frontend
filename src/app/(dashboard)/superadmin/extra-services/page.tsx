@@ -5,7 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Plus, FilePlus2, Trash2, Edit, Search, X, RotateCcw, CheckCircle2 } from "lucide-react";
+import { Plus, FilePlus2, Trash2, Edit, Search, X, RotateCcw, CheckCircle2, Stethoscope, Building2 } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
@@ -27,12 +27,23 @@ interface ExtraService {
     roomNumber: string;
     department: string;
   } | null;
+  doctorId?: string | null;
+  doctor?: {
+    id: string;
+    fullName: string;
+    specialty?: string;
+  } | null;
+  doctorCommissionType?: string | null;
+  doctorCommissionRate?: number | null;
+  hospitalCommissionType?: string | null;
+  hospitalCommissionRate?: number | null;
   isActive: boolean;
 }
 
 export default function ExtraServicesPage() {
   const [services, setServices] = useState<ExtraService[]>([]);
   const [rooms, setRooms] = useState<{id: string, name: string, department: string}[]>([]);
+  const [doctors, setDoctors] = useState<{id: string, fullName: string, specialty?: string}[]>([]);
   const [loading, setLoading] = useState(true);
 
   // Search & Filter state
@@ -42,7 +53,18 @@ export default function ExtraServicesPage() {
   
   // New service state
   const [isNewOpen, setIsNewOpen] = useState(false);
-  const [newService, setNewService] = useState({ title: "", description: "", price: 0, barcode: "", roomId: "" });
+  const [newService, setNewService] = useState({
+    title: "",
+    description: "",
+    price: 0,
+    barcode: "",
+    roomId: "",
+    doctorId: "",
+    doctorCommissionType: "PERCENTAGE",
+    doctorCommissionRate: 0,
+    hospitalCommissionType: "PERCENTAGE",
+    hospitalCommissionRate: 0
+  });
   const [saving, setSaving] = useState(false);
 
   // Edit service state
@@ -54,6 +76,11 @@ export default function ExtraServicesPage() {
     price: number;
     barcode: string;
     roomId: string;
+    doctorId: string;
+    doctorCommissionType: string;
+    doctorCommissionRate: number;
+    hospitalCommissionType: string;
+    hospitalCommissionRate: number;
     isActive: boolean;
   } | null>(null);
   const [editSaving, setEditSaving] = useState(false);
@@ -64,8 +91,22 @@ export default function ExtraServicesPage() {
     if (token) {
       fetchServices();
       fetchRooms();
+      fetchDoctors();
     }
   }, [token]);
+
+  const fetchDoctors = async () => {
+    try {
+      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/booking/doctors`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      const data = await res.json();
+      const list = data.success ? data.data : Array.isArray(data) ? data : [];
+      setDoctors(list);
+    } catch (err) {
+      console.error("Failed to load doctors:", err);
+    }
+  };
 
   const fetchRooms = async () => {
     try {
@@ -106,7 +147,18 @@ export default function ExtraServicesPage() {
   const openNewServiceModal = () => {
     // Generate 10-digit barcode
     const barcode = Math.floor(1000000000 + Math.random() * 9000000000).toString();
-    setNewService({ title: "", description: "", price: 0, barcode, roomId: "" });
+    setNewService({
+      title: "",
+      description: "",
+      price: 0,
+      barcode,
+      roomId: "",
+      doctorId: "",
+      doctorCommissionType: "PERCENTAGE",
+      doctorCommissionRate: 0,
+      hospitalCommissionType: "PERCENTAGE",
+      hospitalCommissionRate: 0
+    });
     setIsNewOpen(true);
   };
 
@@ -123,7 +175,18 @@ export default function ExtraServicesPage() {
           "Content-Type": "application/json",
           "Authorization": `Bearer ${token}`
         },
-        body: JSON.stringify(newService)
+        body: JSON.stringify({
+          title: newService.title,
+          description: newService.description,
+          price: newService.price,
+          barcode: newService.barcode,
+          roomId: newService.roomId || null,
+          doctorId: newService.doctorId || null,
+          doctorCommissionType: newService.doctorCommissionType,
+          doctorCommissionRate: newService.doctorCommissionRate,
+          hospitalCommissionType: newService.hospitalCommissionType,
+          hospitalCommissionRate: newService.hospitalCommissionRate
+        })
       });
       const data = await res.json();
       
@@ -147,6 +210,11 @@ export default function ExtraServicesPage() {
       price: svc.price,
       barcode: svc.barcode,
       roomId: svc.roomId || svc.room?.id || "",
+      doctorId: svc.doctorId || svc.doctor?.id || "",
+      doctorCommissionType: svc.doctorCommissionType || "PERCENTAGE",
+      doctorCommissionRate: svc.doctorCommissionRate ?? 0,
+      hospitalCommissionType: svc.hospitalCommissionType || "PERCENTAGE",
+      hospitalCommissionRate: svc.hospitalCommissionRate ?? 0,
       isActive: svc.isActive !== false,
     });
     setIsEditOpen(true);
@@ -172,6 +240,11 @@ export default function ExtraServicesPage() {
           price: editingService.price,
           barcode: editingService.barcode,
           roomId: editingService.roomId || null,
+          doctorId: editingService.doctorId || null,
+          doctorCommissionType: editingService.doctorCommissionType,
+          doctorCommissionRate: editingService.doctorCommissionRate,
+          hospitalCommissionType: editingService.hospitalCommissionType,
+          hospitalCommissionRate: editingService.hospitalCommissionRate,
           isActive: editingService.isActive,
         })
       });
@@ -311,6 +384,103 @@ export default function ExtraServicesPage() {
                   ))}
                 </select>
               </div>
+
+              {/* Assigned Doctor */}
+              <div className="grid gap-2">
+                <Label htmlFor="new-assigned-doctor">Assigned Doctor (Optional)</Label>
+                <select 
+                  id="new-assigned-doctor"
+                  className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                  value={newService.doctorId} 
+                  onChange={e => setNewService({...newService, doctorId: e.target.value})}
+                >
+                  <option value="">No Doctor Assigned (Hospital Only)</option>
+                  {doctors.map(d => (
+                    <option key={d.id} value={d.id}>{d.fullName} {d.specialty ? `(${d.specialty})` : ''}</option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Doctor Commission & Hospital Commission Split Card */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 p-3 border rounded-xl bg-muted/20">
+                {/* Doctor Commission */}
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <Label className="text-xs font-semibold flex items-center gap-1.5 text-primary">
+                      <Stethoscope className="w-3.5 h-3.5" /> Doctor Commission
+                    </Label>
+                    <div className="flex border rounded-md overflow-hidden text-[11px]">
+                      <button
+                        type="button"
+                        onClick={() => setNewService({ ...newService, doctorCommissionType: "PERCENTAGE" })}
+                        className={`px-2 py-0.5 font-medium transition-colors ${newService.doctorCommissionType === "PERCENTAGE" ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"}`}
+                      >
+                        %
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setNewService({ ...newService, doctorCommissionType: "FLAT" })}
+                        className={`px-2 py-0.5 font-medium transition-colors ${newService.doctorCommissionType === "FLAT" ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"}`}
+                      >
+                        Rs.
+                      </button>
+                    </div>
+                  </div>
+                  <div className="relative">
+                    <Input
+                      type="number"
+                      min="0"
+                      step={newService.doctorCommissionType === "PERCENTAGE" ? "1" : "50"}
+                      placeholder={newService.doctorCommissionType === "PERCENTAGE" ? "e.g. 25" : "e.g. 500"}
+                      value={newService.doctorCommissionRate || ""}
+                      onChange={e => setNewService({ ...newService, doctorCommissionRate: parseFloat(e.target.value) || 0 })}
+                      className="pr-12 text-sm"
+                    />
+                    <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-muted-foreground">
+                      {newService.doctorCommissionType === "PERCENTAGE" ? "%" : "LKR"}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Hospital Commission */}
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <Label className="text-xs font-semibold flex items-center gap-1.5 text-foreground">
+                      <Building2 className="w-3.5 h-3.5 text-muted-foreground" /> Hospital Commission
+                    </Label>
+                    <div className="flex border rounded-md overflow-hidden text-[11px]">
+                      <button
+                        type="button"
+                        onClick={() => setNewService({ ...newService, hospitalCommissionType: "PERCENTAGE" })}
+                        className={`px-2 py-0.5 font-medium transition-colors ${newService.hospitalCommissionType === "PERCENTAGE" ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"}`}
+                      >
+                        %
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setNewService({ ...newService, hospitalCommissionType: "FLAT" })}
+                        className={`px-2 py-0.5 font-medium transition-colors ${newService.hospitalCommissionType === "FLAT" ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"}`}
+                      >
+                        Rs.
+                      </button>
+                    </div>
+                  </div>
+                  <div className="relative">
+                    <Input
+                      type="number"
+                      min="0"
+                      step={newService.hospitalCommissionType === "PERCENTAGE" ? "1" : "50"}
+                      placeholder={newService.hospitalCommissionType === "PERCENTAGE" ? "e.g. 75" : "e.g. 1500"}
+                      value={newService.hospitalCommissionRate || ""}
+                      onChange={e => setNewService({ ...newService, hospitalCommissionRate: parseFloat(e.target.value) || 0 })}
+                      className="pr-12 text-sm"
+                    />
+                    <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-muted-foreground">
+                      {newService.hospitalCommissionType === "PERCENTAGE" ? "%" : "LKR"}
+                    </span>
+                  </div>
+                </div>
+              </div>
             </div>
             <DialogFooter>
               <Button variant="outline" onClick={() => setIsNewOpen(false)}>Cancel</Button>
@@ -327,6 +497,10 @@ export default function ExtraServicesPage() {
             </DialogHeader>
             {editingService && (
               <div className="grid gap-4 py-4">
+                <div className="bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 p-3 rounded-lg text-xs flex items-start gap-2">
+                  <span className="font-bold shrink-0">Forward-Only Pricing:</span>
+                  <span>Price updates apply immediately to new orders and tokens. Historical bills and completed visits remain strictly unchanged.</span>
+                </div>
                 <div className="grid gap-2">
                   <Label>Service Title*</Label>
                   <Input 
@@ -372,6 +546,103 @@ export default function ExtraServicesPage() {
                       <option key={r.id} value={r.id}>{r.name} ({r.department})</option>
                     ))}
                   </select>
+                </div>
+
+                {/* Assigned Doctor */}
+                <div className="grid gap-2">
+                  <Label htmlFor="edit-assigned-doctor">Assigned Doctor (Optional)</Label>
+                  <select 
+                    id="edit-assigned-doctor"
+                    className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                    value={editingService.doctorId} 
+                    onChange={e => setEditingService({...editingService, doctorId: e.target.value})}
+                  >
+                    <option value="">No Doctor Assigned (Hospital Only)</option>
+                    {doctors.map(d => (
+                      <option key={d.id} value={d.id}>{d.fullName} {d.specialty ? `(${d.specialty})` : ''}</option>
+                    ))}
+                  </select>
+                </div>
+
+                {/* Doctor Commission & Hospital Commission Split Card */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 p-3 border rounded-xl bg-muted/20">
+                  {/* Doctor Commission */}
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between">
+                      <Label className="text-xs font-semibold flex items-center gap-1.5 text-primary">
+                        <Stethoscope className="w-3.5 h-3.5" /> Doctor Commission
+                      </Label>
+                      <div className="flex border rounded-md overflow-hidden text-[11px]">
+                        <button
+                          type="button"
+                          onClick={() => setEditingService({ ...editingService, doctorCommissionType: "PERCENTAGE" })}
+                          className={`px-2 py-0.5 font-medium transition-colors ${editingService.doctorCommissionType === "PERCENTAGE" ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"}`}
+                        >
+                          %
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setEditingService({ ...editingService, doctorCommissionType: "FLAT" })}
+                          className={`px-2 py-0.5 font-medium transition-colors ${editingService.doctorCommissionType === "FLAT" ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"}`}
+                        >
+                          Rs.
+                        </button>
+                      </div>
+                    </div>
+                    <div className="relative">
+                      <Input
+                        type="number"
+                        min="0"
+                        step={editingService.doctorCommissionType === "PERCENTAGE" ? "1" : "50"}
+                        placeholder={editingService.doctorCommissionType === "PERCENTAGE" ? "e.g. 25" : "e.g. 500"}
+                        value={editingService.doctorCommissionRate || ""}
+                        onChange={e => setEditingService({ ...editingService, doctorCommissionRate: parseFloat(e.target.value) || 0 })}
+                        className="pr-12 text-sm"
+                      />
+                      <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-muted-foreground">
+                        {editingService.doctorCommissionType === "PERCENTAGE" ? "%" : "LKR"}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Hospital Commission */}
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between">
+                      <Label className="text-xs font-semibold flex items-center gap-1.5 text-foreground">
+                        <Building2 className="w-3.5 h-3.5 text-muted-foreground" /> Hospital Commission
+                      </Label>
+                      <div className="flex border rounded-md overflow-hidden text-[11px]">
+                        <button
+                          type="button"
+                          onClick={() => setEditingService({ ...editingService, hospitalCommissionType: "PERCENTAGE" })}
+                          className={`px-2 py-0.5 font-medium transition-colors ${editingService.hospitalCommissionType === "PERCENTAGE" ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"}`}
+                        >
+                          %
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setEditingService({ ...editingService, hospitalCommissionType: "FLAT" })}
+                          className={`px-2 py-0.5 font-medium transition-colors ${editingService.hospitalCommissionType === "FLAT" ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"}`}
+                        >
+                          Rs.
+                        </button>
+                      </div>
+                    </div>
+                    <div className="relative">
+                      <Input
+                        type="number"
+                        min="0"
+                        step={editingService.hospitalCommissionType === "PERCENTAGE" ? "1" : "50"}
+                        placeholder={editingService.hospitalCommissionType === "PERCENTAGE" ? "e.g. 75" : "e.g. 1500"}
+                        value={editingService.hospitalCommissionRate || ""}
+                        onChange={e => setEditingService({ ...editingService, hospitalCommissionRate: parseFloat(e.target.value) || 0 })}
+                        className="pr-12 text-sm"
+                      />
+                      <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-muted-foreground">
+                        {editingService.hospitalCommissionType === "PERCENTAGE" ? "%" : "LKR"}
+                      </span>
+                    </div>
+                  </div>
                 </div>
                 <div className="flex items-center justify-between p-3 border rounded-lg bg-muted/20">
                   <div className="space-y-0.5">
@@ -475,6 +746,7 @@ export default function ExtraServicesPage() {
                   <TableHead className="font-semibold">Service</TableHead>
                   <TableHead className="font-semibold">Barcode</TableHead>
                   <TableHead className="font-semibold">Room</TableHead>
+                  <TableHead className="font-semibold">Assigned Doctor & Split</TableHead>
                   <TableHead className="font-semibold">Status</TableHead>
                   <TableHead className="font-semibold text-right">Price</TableHead>
                   <TableHead className="w-[120px] text-right">Actions</TableHead>
@@ -492,6 +764,44 @@ export default function ExtraServicesPage() {
                       {svc.room?.roomNumber 
                         ? `${svc.room.roomNumber} (${svc.room.department})`
                         : (rooms.find(r => r.id === svc.roomId)?.name || svc.roomNumber || "-")}
+                    </TableCell>
+                    <TableCell>
+                      {svc.doctor ? (
+                        <div>
+                          <div className="font-semibold text-xs text-foreground flex items-center gap-1">
+                            <Stethoscope className="w-3 h-3 text-primary" /> {svc.doctor.fullName}
+                          </div>
+                          <div className="text-[11px] text-muted-foreground mt-0.5 flex flex-wrap items-center gap-1">
+                            <Badge variant="outline" className="text-[10px] px-1 py-0 border-primary/30 text-primary">
+                              Doc: {svc.doctorCommissionType === "FLAT" ? `Rs. ${svc.doctorCommissionRate || 0}` : `${svc.doctorCommissionRate || 0}%`}
+                            </Badge>
+                            {Boolean(svc.hospitalCommissionRate) && (
+                              <Badge variant="outline" className="text-[10px] px-1 py-0">
+                                Hosp: {svc.hospitalCommissionType === "FLAT" ? `Rs. ${svc.hospitalCommissionRate}` : `${svc.hospitalCommissionRate}%`}
+                              </Badge>
+                            )}
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="text-xs text-muted-foreground">
+                          {Boolean(svc.doctorCommissionRate) || Boolean(svc.hospitalCommissionRate) ? (
+                            <div className="flex flex-wrap items-center gap-1">
+                              {Boolean(svc.doctorCommissionRate) && (
+                                <Badge variant="outline" className="text-[10px] px-1 py-0 border-primary/30 text-primary">
+                                  Doc: {svc.doctorCommissionType === "FLAT" ? `Rs. ${svc.doctorCommissionRate}` : `${svc.doctorCommissionRate}%`}
+                                </Badge>
+                              )}
+                              {Boolean(svc.hospitalCommissionRate) && (
+                                <Badge variant="outline" className="text-[10px] px-1 py-0">
+                                  Hosp: {svc.hospitalCommissionType === "FLAT" ? `Rs. ${svc.hospitalCommissionRate}` : `${svc.hospitalCommissionRate}%`}
+                                </Badge>
+                              )}
+                            </div>
+                          ) : (
+                            <span className="italic">Hospital Default</span>
+                          )}
+                        </div>
+                      )}
                     </TableCell>
                     <TableCell>
                       {svc.isActive !== false ? (

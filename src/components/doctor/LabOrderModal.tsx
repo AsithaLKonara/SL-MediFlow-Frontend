@@ -1,10 +1,11 @@
 "use client";
 
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useCallback } from "react";
 import { Search, X, FlaskConical, AlertCircle, Check, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
+import { useAuth } from "@/components/providers/AuthProvider";
 
 export interface LabTestItem {
   id: string;
@@ -25,6 +26,9 @@ interface LabOrderModalProps {
   onConfirm: (selectedTests: LabTestItem[], isUrgent: boolean) => void;
   initialSelectedTests?: LabTestItem[];
   initialIsUrgent?: boolean;
+  alreadyBookedTestIds?: Set<string>;
+  alreadyBookedTestNames?: Set<string>;
+  token?: string;
 }
 
 export function LabOrderModal({
@@ -32,8 +36,12 @@ export function LabOrderModal({
   onClose,
   onConfirm,
   initialSelectedTests = [],
-  initialIsUrgent = false
+  initialIsUrgent = false,
+  alreadyBookedTestIds,
+  alreadyBookedTestNames,
+  token: passedToken
 }: LabOrderModalProps) {
+  const { token: authCtxToken } = useAuth();
   const [catalog, setCatalog] = useState<LabTestItem[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
@@ -41,27 +49,17 @@ export function LabOrderModal({
   const [selectedMap, setSelectedMap] = useState<Record<string, LabTestItem>>({});
   const [isUrgent, setIsUrgent] = useState(initialIsUrgent);
 
-  // Sync initial selection when opened
-  useEffect(() => {
-    if (isOpen) {
-      const map: Record<string, LabTestItem> = {};
-      initialSelectedTests.forEach(t => {
-        map[t.id] = t;
-      });
-      setSelectedMap(map);
-      setIsUrgent(initialIsUrgent);
-      fetchCatalog();
-    }
-  }, [isOpen, initialSelectedTests, initialIsUrgent]);
-
-  const fetchCatalog = async () => {
+  const fetchCatalog = useCallback(async () => {
     try {
       setIsLoading(true);
-      const token = typeof window !== "undefined" ? localStorage.getItem("token") : "";
+      const activeToken = passedToken || authCtxToken || (typeof window !== "undefined" ? localStorage.getItem("token") : "");
+      const headers: Record<string, string> = {};
+      if (activeToken) {
+        headers["Authorization"] = `Bearer ${activeToken}`;
+      }
       const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/lab/catalog`, {
-        headers: {
-          Authorization: `Bearer ${token}`
-        }
+        headers,
+        credentials: "include"
       });
       if (res.ok) {
         const data = await res.json();
@@ -74,7 +72,20 @@ export function LabOrderModal({
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [passedToken, authCtxToken]);
+
+  // Sync initial selection when opened
+  useEffect(() => {
+    if (isOpen) {
+      const map: Record<string, LabTestItem> = {};
+      initialSelectedTests.forEach(t => {
+        map[t.id] = t;
+      });
+      setSelectedMap(map);
+      setIsUrgent(initialIsUrgent);
+      fetchCatalog();
+    }
+  }, [isOpen, initialSelectedTests, initialIsUrgent, fetchCatalog]);
 
   // Keyboard escape
   useEffect(() => {
@@ -219,6 +230,8 @@ export function LabOrderModal({
           ) : (
             filteredTests.map(test => {
               const isSelected = !!selectedMap[test.id];
+              const isAlreadyBooked = (alreadyBookedTestIds && alreadyBookedTestIds.has(test.id)) ||
+                (alreadyBookedTestNames && alreadyBookedTestNames.has(test.name.toLowerCase()));
               return (
                 <div
                   key={test.id}
@@ -228,7 +241,9 @@ export function LabOrderModal({
                     "flex items-center justify-between p-3 rounded-lg border cursor-pointer transition-all",
                     isSelected 
                       ? "bg-blue-500/10 border-blue-500/30 shadow-xs" 
-                      : "bg-card hover:bg-muted/40 border-border/60"
+                      : isAlreadyBooked
+                        ? "bg-amber-500/5 border-amber-500/30 hover:bg-amber-500/10"
+                        : "bg-card hover:bg-muted/40 border-border/60"
                   )}
                 >
                   <div className="flex items-center gap-3">
@@ -241,10 +256,15 @@ export function LabOrderModal({
                       {isSelected && <Check className="w-3 h-3 stroke-[3]" />}
                     </div>
                     <div>
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-2 flex-wrap">
                         <span className={cn("text-xs font-semibold", isSelected ? "text-blue-600 dark:text-blue-400" : "text-foreground")}>
                           {test.name}
                         </span>
+                        {isAlreadyBooked && (
+                          <span className="text-[10px] px-2 py-0.5 bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300 rounded-full font-bold border border-amber-300">
+                            Booked at Front Desk
+                          </span>
+                        )}
                         {test.code && (
                           <span className="text-[10px] px-1.5 py-0.2 bg-muted rounded font-mono text-muted-foreground">
                             {test.code}

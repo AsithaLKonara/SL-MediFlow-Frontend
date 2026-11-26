@@ -15,6 +15,7 @@ import { Badge } from "@/components/ui/badge";
 import { CancelAppointmentModal } from "@/components/frontdesk/CancelAppointmentModal";
 import { sortDoctorsWithOpdFirst, isOpdDoctor } from "@/lib/doctor-utils";
 import { useDoctors, useLabCatalog, useExtraServices } from "@/hooks/useMasterData";
+import { formatAgeDisplay } from "@/lib/patientAgeUtils";
 
 interface Doctor {
   id: string;
@@ -69,6 +70,7 @@ export function PhoneBookingPane() {
   const [isNewPatientForPhone, setIsNewPatientForPhone] = useState(false);
   const [patientSearchResults, setPatientSearchResults] = useState<any[]>([]);
   const [isPatientSearchOpen, setIsPatientSearchOpen] = useState(false);
+  const [isSearchingPatient, setIsSearchingPatient] = useState(false);
 
   const [isBooking, setIsBooking] = useState(false);
   const [todayBookings, setTodayBookings] = useState<any[]>([]);
@@ -93,6 +95,64 @@ export function PhoneBookingPane() {
 
   const API = process.env.NEXT_PUBLIC_API_URL;
   const SOCKET_URL = process.env.NEXT_PUBLIC_API_URL ? process.env.NEXT_PUBLIC_API_URL.replace("/api", "") : "http://localhost:5000";
+
+  const handleSendToPOS = async (appt: any) => {
+    if (!appt) return;
+    try {
+      const res = await apiFetch(`${API}/barcode/${appt.id}`);
+      if (res.ok) {
+        const data = await res.json();
+        if (data.type === "APPOINTMENT" && data.data) {
+          const consultAppt = data.data.allAppointments?.find((a: any) => a.department === "CONSULTATION") || data.data.appointment;
+          const docInfo = doctors.find(d => d.id === consultAppt?.doctorId || d.fullName === consultAppt?.User?.fullName);
+          const isUpfront = consultAppt?.User?.feeType === "UPFRONT" || docInfo?.feeType === "UPFRONT" || false;
+          const patientAge = data.data.appointment?.Patient?.ageFallback || data.data.appointment?.Patient?.age || (data.data.appointment?.Patient?.dateOfBirth ? (new Date().getFullYear() - new Date(data.data.appointment.Patient.dateOfBirth).getFullYear()) : null);
+          const roomNumber = consultAppt?.room?.roomNumber || consultAppt?.User?.room?.roomNumber || data.data.appointment?.room?.roomNumber || data.data.appointment?.User?.room?.roomNumber || docInfo?.roomNumber || null;
+          sendAppointmentToPOS({
+            appointmentId: data.data.appointment?.id || appt.id,
+            tokenNumber: data.data.appointment?.tokenNumber || appt.tokenNumber,
+            bookingReference: data.data.appointment?.bookingReference || appt.bookingReference,
+            patientName: data.data.appointment?.Patient?.fullName || appt.Patient?.fullName || appt.patientName,
+            patientAge: patientAge,
+            doctorName: consultAppt?.User?.fullName || data.data.appointment?.User?.fullName || appt.User?.fullName || appt.doctorName,
+            roomNumber: roomNumber,
+            fee: consultAppt?.User?.consultationFee || data.data.appointment?.User?.consultationFee || docInfo?.consultationFee || 2500,
+            isUpfront: isUpfront,
+            invoice: data.data.invoice,
+            allAppointments: data.data.allAppointments || appt.groupedTokens || []
+          });
+          setIsBookingsModalOpen(false);
+          toast.success(`Token #${appt.tokenNumber} sent to POS for checkout.`);
+          return;
+        }
+      }
+    } catch (e) {
+      console.error("Barcode API fetch error in handleSendToPOS:", e);
+    }
+
+    // Fallback if barcode API fails
+    const consultAppt = appt.groupedTokens?.find((a: any) => a.department === "CONSULTATION") || appt;
+    const docName = consultAppt.User?.fullName || consultAppt.doctorName || appt.User?.fullName || appt.doctorName;
+    const docInfo = doctors.find(d => d.fullName === docName || d.id === consultAppt.doctorId || d.id === appt.doctorId);
+    const isUpfront = consultAppt.User?.feeType === "UPFRONT" || docInfo?.feeType === "UPFRONT" || false;
+    const fallbackAge = appt.Patient?.ageFallback || (appt.Patient?.dateOfBirth ? (new Date().getFullYear() - new Date(appt.Patient.dateOfBirth).getFullYear()) : null);
+    const fallbackRoom = consultAppt.room?.roomNumber || consultAppt.User?.room?.roomNumber || docInfo?.roomNumber || null;
+
+    sendAppointmentToPOS({
+      appointmentId: appt.id,
+      tokenNumber: appt.tokenNumber,
+      bookingReference: appt.bookingReference,
+      patientName: appt.Patient?.fullName || appt.patientName,
+      patientAge: fallbackAge,
+      doctorName: docName,
+      roomNumber: fallbackRoom,
+      fee: consultAppt?.User?.consultationFee || docInfo?.consultationFee || 2500,
+      isUpfront: isUpfront,
+      allAppointments: appt.groupedTokens || [appt]
+    });
+    setIsBookingsModalOpen(false);
+    toast.success(`Token #${appt.tokenNumber} sent to POS for checkout.`);
+  };
 
   
   const [calendarData, setCalendarData] = useState<any>(null);
@@ -322,6 +382,7 @@ export function PhoneBookingPane() {
     const timer = setTimeout(() => {
       if (searchQuery.length >= 3) {
         setPatientPhone(searchQuery);
+        setIsSearchingPatient(true);
         apiFetch(`${API}/reception/patients?q=${searchQuery}`)
           .then(r => r.json())
           .then(data => {
@@ -335,12 +396,14 @@ export function PhoneBookingPane() {
               setPatientLookupResult({ found: false, message: "No match found. Fill in details to register new patient." });
             }
           })
-          .catch(console.error);
+          .catch(console.error)
+          .finally(() => setIsSearchingPatient(false));
       } else {
         setPatientPhone(searchQuery);
         setPatientSearchResults([]);
         setIsPatientSearchOpen(false);
         setPatientLookupResult(null);
+        setIsSearchingPatient(false);
       }
     }, 300);
     return () => clearTimeout(timer);
@@ -416,6 +479,7 @@ export function PhoneBookingPane() {
         ageFallback: patientAge ? parseInt(patientAge, 10) : undefined,
         doctorId: selectedDocId,
         doctorName: selectedDoc?.fullName,
+        roomNumber: selectedDoc?.roomNumber || undefined,
         doctorTokenNumber: selectedDocToken || undefined,
         tests,
         testIds: Array.from(selectedTestIds),
@@ -477,14 +541,22 @@ export function PhoneBookingPane() {
             <Phone className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
             <Input
               placeholder="Search by phone number..."
-              className="pl-9 bg-card border-border"
+              className="pl-9 pr-9 bg-card border-border"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               onFocus={() => { if (searchQuery.length >= 3) setIsPatientSearchOpen(true) }}
             />
+            {isSearchingPatient && (
+              <Loader2 className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-primary animate-spin" />
+            )}
             {isPatientSearchOpen && (
               <div className="absolute z-50 w-full mt-1 bg-popover border border-border rounded-md shadow-md max-h-56 overflow-y-auto">
-                {patientSearchResults.length > 0 ? (
+                {isSearchingPatient ? (
+                  <div className="p-3 text-center text-xs text-muted-foreground flex items-center justify-center gap-2">
+                    <Loader2 className="w-3.5 h-3.5 animate-spin text-primary" />
+                    <span>Searching registered patients...</span>
+                  </div>
+                ) : patientSearchResults.length > 0 ? (
                   <ul className="py-1 divide-y divide-border/50">
                     <div className="px-3 py-1.5 text-xs font-semibold text-muted-foreground bg-muted/50">
                       Registered Patients for this Phone ({patientSearchResults.length}):
@@ -543,7 +615,7 @@ export function PhoneBookingPane() {
               <div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
               <span className="text-xs text-muted-foreground font-medium">Selected Patient:</span>
               <span className="font-semibold text-foreground">{patientName}</span>
-              <span className="text-xs text-muted-foreground">({patientAge ? `${patientAge} yrs` : "No age"}, {patientPhone})</span>
+              <span className="text-xs text-muted-foreground">({patientAge ? formatAgeDisplay(patientAge) : "No age"}, {patientPhone})</span>
             </div>
             <button
               type="button"
@@ -733,7 +805,7 @@ export function PhoneBookingPane() {
                             </span>
                           )}
                         </div>
-                        <ScrollArea className="flex-1 p-2">
+                        <div className="flex-1 min-h-0 overflow-y-auto p-2 scrollbar-thin max-h-[160px]" data-testid="doctor-phone-tokens-matrix">
                           <div className="grid grid-cols-5 gap-2">
                             {docTokens.map(t => {
                               const isBooked = t.status !== "AVAILABLE";
@@ -754,7 +826,7 @@ export function PhoneBookingPane() {
                               );
                             })}
                           </div>
-                        </ScrollArea>
+                        </div>
                       </div>
                     </div>
                   </div>
@@ -1276,6 +1348,49 @@ export function PhoneBookingPane() {
               </div>
             </div>
 
+            {/* Top Action Bar when booking selected - Brought Forward */}
+            {(() => {
+              const selectedAppt = phoneBookings.find(b => b.id === selectedBookingId);
+              if (!selectedAppt) return null;
+              return (
+                <div 
+                  className="bg-emerald-500/10 border border-emerald-500/30 rounded-lg p-2.5 flex flex-wrap items-center justify-between gap-2.5 shadow-xs mt-2 relative z-30 animate-in fade-in-50 duration-150"
+                  data-testid="phone-booking-top-action-bar"
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span className="w-8 h-8 rounded-full bg-emerald-600 text-white font-bold flex items-center justify-center text-xs shrink-0 shadow-xs">
+                      #{selectedAppt.tokenNumber}
+                    </span>
+                    <div className="flex flex-col min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span className="font-semibold text-xs text-foreground truncate">
+                          {selectedAppt.Patient?.fullName || selectedAppt.patientName || "Patient"}
+                        </span>
+                        <Badge variant="outline" className="bg-emerald-600/15 text-emerald-700 dark:text-emerald-300 border-emerald-400 text-[10px] px-1.5 py-0">
+                          Selected
+                        </Badge>
+                      </div>
+                      <span className="text-[11px] text-muted-foreground truncate">
+                        {selectedAppt.User?.fullName ? `Dr. ${selectedAppt.User.fullName}` : "Doctor Consultation"}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2 ml-auto">
+                    <Button
+                      size="sm"
+                      className="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold h-8 text-xs px-3.5 shadow-sm"
+                      data-testid="btn-send-pos-top"
+                      onClick={() => handleSendToPOS(selectedAppt)}
+                    >
+                      <Send className="w-3.5 h-3.5 mr-1.5" />
+                      Send to POS
+                    </Button>
+                  </div>
+                </div>
+              );
+            })()}
+
             {/* Bookings List Area */}
             <ScrollArea className="flex-1 h-[360px] pr-2 mt-2">
               {isPhoneBookingsLoading ? (
@@ -1372,6 +1487,18 @@ export function PhoneBookingPane() {
                                 <span className="text-xs font-bold bg-primary text-primary-foreground px-2 py-0.5 rounded-md">
                                   Token #{appt.tokenNumber}
                                 </span>
+                                <Button
+                                  size="sm"
+                                  className="bg-emerald-600 hover:bg-emerald-700 text-white font-medium h-6 text-[11px] px-2 shadow-xs shrink-0"
+                                  data-testid={`btn-send-pos-card-${appt.id}`}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleSendToPOS(appt);
+                                  }}
+                                >
+                                  <Send className="w-3 h-3 mr-1" />
+                                  Send to POS
+                                </Button>
                               </div>
                               {docName && (
                                 <span className="text-[11px] text-muted-foreground flex items-center gap-1">
@@ -1444,6 +1571,25 @@ export function PhoneBookingPane() {
 
                                 return null;
                               })}
+
+                              {/* Quick Action in expanded view */}
+                              <div className="mt-3 pt-2.5 border-t flex items-center justify-between gap-2">
+                                <span className="text-xs text-muted-foreground font-medium">
+                                  Quick Action:
+                                </span>
+                                <Button
+                                  size="sm"
+                                  className="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold h-8 text-xs px-3 shadow-xs"
+                                  data-testid={`btn-send-pos-expanded-${appt.id}`}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleSendToPOS(appt);
+                                  }}
+                                >
+                                  <Send className="w-3.5 h-3.5 mr-1.5" />
+                                  Send Token #{appt.tokenNumber} to POS
+                                </Button>
+                              </div>
                             </div>
                           )}
                           
@@ -1466,7 +1612,8 @@ export function PhoneBookingPane() {
               )}
             </ScrollArea>
 
-            <div className="flex justify-between items-center pt-3 border-t gap-2 mt-2">
+            {/* Sticky Bottom Action Bar - Brought Forward with z-30 */}
+            <div className="sticky bottom-0 z-30 bg-background/95 backdrop-blur-md pt-3 pb-1 border-t flex justify-between items-center gap-3 mt-auto shadow-md">
               <Button 
                 variant="destructive"
                 size="sm"
@@ -1489,60 +1636,28 @@ export function PhoneBookingPane() {
                 Cancel Booking
               </Button>
 
-              <DialogClose render={
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setIsBookingsModalOpen(false)}
+                >
+                  Close
+                </Button>
                 <Button 
                   disabled={!selectedBookingId}
                   data-testid="btn-send-pos-phone-booking"
-                  onClick={async () => {
+                  onClick={() => {
                     const selectedAppt = phoneBookings.find(b => b.id === selectedBookingId);
                     if (selectedAppt) {
-                      try {
-                        const res = await apiFetch(`${API}/barcode/${selectedAppt.id}`);
-                        if (res.ok) {
-                          const data = await res.json();
-                          if (data.type === "APPOINTMENT") {
-                            const consultAppt = data.data.allAppointments?.find((a: any) => a.department === "CONSULTATION") || data.data.appointment;
-                            const docInfo = doctors.find(d => d.id === consultAppt?.doctorId || d.fullName === consultAppt?.User?.fullName);
-                            const isUpfront = consultAppt?.User?.feeType === "UPFRONT" || docInfo?.feeType === "UPFRONT" || false;
-                            sendAppointmentToPOS({
-                              appointmentId: data.data.appointment.id,
-                              tokenNumber: data.data.appointment.tokenNumber,
-                              patientName: data.data.appointment.Patient?.fullName || selectedAppt.Patient?.fullName,
-                              doctorName: consultAppt?.User?.fullName || data.data.appointment.User?.fullName,
-                              fee: consultAppt?.User?.consultationFee || data.data.appointment.User?.consultationFee || docInfo?.consultationFee || 2500,
-                              isUpfront: isUpfront,
-                              invoice: data.data.invoice,
-                              allAppointments: data.data.allAppointments || []
-                            });
-                            toast.success("Sent to POS for checkout.");
-                            return;
-                          }
-                        }
-                      } catch (e) {
-                         console.error(e);
-                      }
-                      // Fallback if barcode API fails
-                      const docConsultAppt = selectedAppt.groupedTokens?.find((a: any) => a.department === "CONSULTATION") || selectedAppt;
-                      const docName = docConsultAppt.User?.fullName || docConsultAppt.doctorName;
-                      const docInfo = doctors.find(d => d.fullName === docName || d.id === docConsultAppt.doctorId);
-                      const isUpfront = docConsultAppt.User?.feeType === "UPFRONT" || docInfo?.feeType === "UPFRONT" || false;
-                      sendAppointmentToPOS({
-                        appointmentId: selectedAppt.id,
-                        tokenNumber: selectedAppt.tokenNumber,
-                        patientName: selectedAppt.Patient?.fullName || selectedAppt.patientName,
-                        doctorName: docName,
-                        fee: docConsultAppt.User?.consultationFee || docInfo?.consultationFee || 2500,
-                        isUpfront: isUpfront,
-                        allAppointments: selectedAppt.groupedTokens || []
-                      });
-                      toast.success("Sent to POS for checkout.");
+                      handleSendToPOS(selectedAppt);
                     }
                   }}
-                  className="flex-1 max-w-[200px]"
-                />
-              }>
-                <Send className="w-4 h-4 mr-2" /> Send to POS
-              </DialogClose>
+                  className="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold h-9 px-5 shadow-sm min-w-[140px]"
+                >
+                  <Send className="w-4 h-4 mr-2" /> Send to POS
+                </Button>
+              </div>
             </div>
           </DialogContent>
         </Dialog>

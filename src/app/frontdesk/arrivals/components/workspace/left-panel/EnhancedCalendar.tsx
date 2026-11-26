@@ -144,11 +144,11 @@ export function EnhancedCalendar({
                 min-h-[28px] sm:min-h-[30px] h-[30px] sm:h-[32px] w-full rounded-md border flex flex-col items-center justify-between py-0.5 px-0.5 transition-colors
                 ${isSelected ? 'bg-primary border-primary text-primary-foreground shadow-xs' : 'bg-card border-border hover:border-primary/50'}
                 ${info?.isOnLeave ? 'bg-muted opacity-60 cursor-not-allowed' : ''}
-                ${info?.isCancelled && !isSelected ? 'bg-red-50 border-red-200 opacity-80' : ''}
+                ${info?.isCancelled && !isSelected ? 'bg-red-50 dark:bg-red-950/40 border-red-200 dark:border-red-900/60 opacity-80' : ''}
                 ${isPast && !isSelected ? 'opacity-50' : ''}
               `}
             >
-              <span className={`text-[10px] sm:text-[11px] font-bold leading-none ${isSelected ? 'text-white' : (info?.isCancelled ? 'text-red-700 line-through' : 'text-foreground')}`}>{date}</span>
+              <span className={`text-[10px] sm:text-[11px] font-bold leading-none ${isSelected ? 'text-white' : (info?.isCancelled ? 'text-red-700 dark:text-red-400 line-through' : 'text-foreground')}`}>{date}</span>
               {info?.hasClinic && !info.isCancelled && !info.isOnLeave && (
                 <div className="mt-auto flex flex-col items-center">
                   <div className={`w-1 h-1 rounded-full ${isSelected ? 'bg-white' : 'bg-primary'}`} />
@@ -159,7 +159,7 @@ export function EnhancedCalendar({
               )}
               {info?.isCancelled && !info.isOnLeave && (
                 <div className="mt-auto">
-                  <span className="text-[7px] leading-tight font-bold text-red-600 uppercase">Cancel</span>
+                  <span className="text-[7px] leading-tight font-bold text-red-600 dark:text-red-400 uppercase">Cancel</span>
                 </div>
               )}
               {info?.isOnLeave && (

@@ -49,12 +49,12 @@ interface InvoicesVaultProps {
 export const InvoicesVault: React.FC<InvoicesVaultProps> = ({ invoices }) => {
   if (!invoices || invoices.length === 0) {
     return (
-      <div className="bg-zinc-900/60 backdrop-blur-md border border-zinc-800/80 rounded-2xl p-8 text-center">
-        <div className="w-12 h-12 rounded-full bg-zinc-800 border border-zinc-700/60 mx-auto flex items-center justify-center text-zinc-400 mb-3">
+      <div className="bg-card border border-border rounded-2xl p-8 text-center shadow-sm">
+        <div className="w-12 h-12 rounded-full bg-muted border border-border mx-auto flex items-center justify-center text-muted-foreground mb-3">
           <Receipt className="w-6 h-6" />
         </div>
-        <h3 className="text-base font-semibold text-zinc-200">No Billing Invoices on File</h3>
-        <p className="text-xs text-zinc-400 mt-1 max-w-sm mx-auto">
+        <h3 className="text-base font-semibold text-foreground">No Billing Invoices on File</h3>
+        <p className="text-xs text-muted-foreground mt-1 max-w-sm mx-auto">
           Receipts and payment history from hospital frontdesk & pharmacy checkouts will appear here.
         </p>
       </div>
@@ -79,23 +79,23 @@ export const InvoicesVault: React.FC<InvoicesVaultProps> = ({ invoices }) => {
         const netTotal = Number(inv.netAmount || (subtotal - discount) || 0);
 
         return (
-          <Card key={inv.id} className="bg-zinc-900/80 backdrop-blur-md border-zinc-800/80 text-white shadow-xl overflow-hidden">
-            <CardHeader className="bg-zinc-900/90 border-b border-zinc-800/80 p-4 pb-3">
+          <Card key={inv.id} className="bg-card border-border text-foreground shadow-sm overflow-hidden">
+            <CardHeader className="bg-muted/40 border-b border-border p-4 pb-3">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <div className="flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-lg bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
+                  <div className="w-8 h-8 rounded-lg bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-600 dark:text-emerald-400">
                     <Receipt className="w-4 h-4" />
                   </div>
                   <div>
-                    <CardTitle className="text-sm font-bold text-zinc-100 flex items-center gap-2">
+                    <CardTitle className="text-sm font-bold text-foreground flex items-center gap-2">
                       <span>Invoice #{invoiceNum}</span>
                       {barcode && (
-                        <Badge variant="outline" className="border-zinc-700 text-zinc-400 font-mono text-[11px]">
+                        <Badge variant="outline" className="border-border text-muted-foreground font-mono text-[11px]">
                           Barcode: {barcode}
                         </Badge>
                       )}
                     </CardTitle>
-                    <span className="text-xs text-zinc-400 flex items-center gap-1 mt-0.5">
+                    <span className="text-xs text-muted-foreground flex items-center gap-1 mt-0.5">
                       <Calendar className="w-3 h-3" />
                       {dateStr}
                     </span>
@@ -107,15 +107,15 @@ export const InvoicesVault: React.FC<InvoicesVaultProps> = ({ invoices }) => {
                     variant="outline"
                     className={`text-xs font-semibold px-2.5 py-0.5 rounded-full ${
                       isPaid
-                        ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-400"
-                        : "bg-amber-500/10 border-amber-500/30 text-amber-400"
+                        ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-600 dark:text-emerald-400"
+                        : "bg-amber-500/10 border-amber-500/30 text-amber-600 dark:text-amber-400"
                     }`}
                   >
                     {isPaid && <CheckCircle2 className="w-3 h-3 mr-1 inline" />}
                     {inv.status}
                   </Badge>
 
-                  <Badge variant="outline" className="border-zinc-700 text-zinc-300 text-xs">
+                  <Badge variant="outline" className="border-border text-foreground text-xs">
                     <CreditCard className="w-3 h-3 mr-1 inline" />
                     {paymentMethod}
                   </Badge>
@@ -126,8 +126,8 @@ export const InvoicesVault: React.FC<InvoicesVaultProps> = ({ invoices }) => {
             <CardContent className="p-4 space-y-3">
               {/* Line Items */}
               {inv.lineItems && inv.lineItems.length > 0 && (
-                <div className="bg-zinc-950/60 border border-zinc-800/80 rounded-xl overflow-hidden">
-                  <div className="grid grid-cols-12 bg-zinc-900/60 p-2 text-[11px] font-semibold text-zinc-400 border-b border-zinc-800">
+                <div className="bg-muted/10 border border-border rounded-xl overflow-hidden">
+                  <div className="grid grid-cols-12 bg-muted/50 p-2 text-[11px] font-semibold text-muted-foreground border-b border-border">
                     <div className="col-span-7">Item Description</div>
                     <div className="col-span-2 text-center">Qty</div>
                     <div className="col-span-3 text-right">Amount (LKR)</div>
@@ -140,16 +140,16 @@ export const InvoicesVault: React.FC<InvoicesVaultProps> = ({ invoices }) => {
                     return (
                       <div
                         key={li.id}
-                        className="grid grid-cols-12 p-2 text-xs border-b border-zinc-800/50 last:border-0 text-zinc-300"
+                        className="grid grid-cols-12 p-2 text-xs border-b border-border last:border-0 text-foreground"
                       >
-                        <div className="col-span-7 font-medium text-zinc-200">
+                        <div className="col-span-7 font-medium text-foreground">
                           {li.description}
-                          <span className="text-[10px] text-zinc-500 ml-1.5 uppercase font-mono">
+                          <span className="text-[10px] text-muted-foreground ml-1.5 uppercase font-mono">
                             [{itemCat}]
                           </span>
                         </div>
-                        <div className="col-span-2 text-center text-zinc-400">{li.quantity}</div>
-                        <div className="col-span-3 text-right font-mono text-zinc-200">
+                        <div className="col-span-2 text-center text-muted-foreground">{li.quantity}</div>
+                        <div className="col-span-3 text-right font-mono text-foreground">
                           {total.toLocaleString("en-US", { minimumFractionDigits: 2 })}
                         </div>
                       </div>
@@ -161,23 +161,23 @@ export const InvoicesVault: React.FC<InvoicesVaultProps> = ({ invoices }) => {
               {/* Total Summary */}
               <div className="flex justify-end pt-2">
                 <div className="w-full sm:w-64 space-y-1 text-xs">
-                  <div className="flex justify-between text-zinc-400">
+                  <div className="flex justify-between text-muted-foreground">
                     <span>Subtotal:</span>
                     <span className="font-mono">
                       LKR {subtotal.toLocaleString("en-US", { minimumFractionDigits: 2 })}
                     </span>
                   </div>
                   {discount > 0 && (
-                    <div className="flex justify-between text-emerald-400">
+                    <div className="flex justify-between text-emerald-600 dark:text-emerald-400">
                       <span>Discount:</span>
                       <span className="font-mono">
                         - LKR {discount.toLocaleString("en-US", { minimumFractionDigits: 2 })}
                       </span>
                     </div>
                   )}
-                  <div className="flex justify-between text-sm font-bold text-white border-t border-zinc-800 pt-1.5">
+                  <div className="flex justify-between text-sm font-bold text-foreground border-t border-border pt-1.5">
                     <span>Net Total:</span>
-                    <span className="font-mono text-orange-400">
+                    <span className="font-mono text-orange-600 dark:text-orange-400">
                       LKR {netTotal.toLocaleString("en-US", { minimumFractionDigits: 2 })}
                     </span>
                   </div>

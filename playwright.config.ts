@@ -17,14 +17,13 @@ export default defineConfig({
       name: 'chromium',
       use: {
         ...devices['Desktop Chrome'],
-        channel: 'chrome',
         headless: true,
       },
     },
   ],
   webServer: {
     command: 'npm run start',
-    port: 3000,
+    url: 'http://localhost:3000',
     reuseExistingServer: true,
     timeout: 120000,
   },

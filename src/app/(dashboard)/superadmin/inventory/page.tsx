@@ -6,7 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
-import { Search, AlertTriangle, PlusCircle, PackageSearch, PackagePlus, MoreHorizontal, Edit, Trash2 } from "lucide-react";
+import { Search, AlertTriangle, PlusCircle, PackageSearch, PackagePlus, MoreHorizontal, Edit, Trash2, FlaskConical } from "lucide-react";
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from "@/components/ui/table";
@@ -148,7 +148,8 @@ export default function SuperAdminInventoryPage() {
           unit: editingItem.unit,
           packSize: editingItem.packSize ? Number(editingItem.packSize) : undefined,
           reorderLevel: editingItem.reorderLevel,
-          barcode: editingItem.barcode
+          barcode: editingItem.barcode,
+          retailPrice: editingItem.unitPrice !== undefined ? Number(editingItem.unitPrice) : undefined
         })
       });
       const data = await res.json();
@@ -211,7 +212,8 @@ export default function SuperAdminInventoryPage() {
           const stock = med.stockBatches?.reduce((sum: number, b: any) => sum + b.currentQuantity, 0) || 0;
           const status = stock === 0 ? "OUT_OF_STOCK" : stock <= med.reorderLevel ? "LOW_STOCK" : "IN_STOCK";
           const earliestExpiry = med.stockBatches?.length > 0 ? med.stockBatches[0].expiryDate : new Date().toISOString();
-          const latestPrice = med.stockBatches?.length > 0 ? med.stockBatches[med.stockBatches.length - 1].unitPrice : 0;
+          const activeBatch = med.stockBatches?.find((b: any) => (b.currentQuantity ?? 0) > 0);
+          const latestPrice = activeBatch ? activeBatch.unitPrice : (med.stockBatches?.length > 0 ? med.stockBatches[med.stockBatches.length - 1].unitPrice : (med.retailPrice || 0));
           
           return {
             id: med.id,
@@ -570,7 +572,14 @@ export default function SuperAdminInventoryPage() {
                         ) : null}
                       </TableCell>
                       <TableCell className="text-right text-muted-foreground">{item.reorderLevel}</TableCell>
-                      <TableCell className="text-right font-medium">LKR {item.unitPrice.toFixed(2)}</TableCell>
+                      <TableCell className="text-right font-medium">
+                        <div>LKR {item.unitPrice.toFixed(2)}{(["Syrup", "Suspension", "Liquid"].includes(item.form || "") || item.unit === "Bottle") && item.packSize && item.packSize > 1 ? " / btl" : ""}</div>
+                        {(["Syrup", "Suspension", "Liquid"].includes(item.form || "") || item.unit === "Bottle") && item.packSize && item.packSize > 1 ? (
+                          <span className="text-[10px] text-primary font-mono font-semibold block">
+                            (LKR {(item.unitPrice / item.packSize).toFixed(2)} / ml)
+                          </span>
+                        ) : null}
+                      </TableCell>
                       <TableCell className="text-center">
                         <Badge 
                           variant={item.status === "IN_STOCK" ? "default" : item.status === "OUT_OF_STOCK" ? "destructive" : "secondary"}
@@ -650,6 +659,10 @@ export default function SuperAdminInventoryPage() {
             </p>
           </DialogHeader>
           <div className="grid gap-5 py-4">
+            <div className="bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 p-3 rounded-lg text-xs flex items-start gap-2">
+              <span className="font-bold shrink-0">Forward-Only Stock:</span>
+              <span>Stock price revisions spawn a new batch from remaining stock. Historical sales and dispenses remain tied to their original batch price.</span>
+            </div>
             <div className="grid gap-2">
               <Label htmlFor="batch">Supplier Batch ID</Label>
               <Input id="batch" value={batchNo} onChange={e => setBatchNo(e.target.value)} />
@@ -775,35 +788,67 @@ export default function SuperAdminInventoryPage() {
               </div>
             </div>
             
-            <div className="grid grid-cols-3 gap-4">
-              <div className="grid gap-2">
-                <Label htmlFor="reorderLevel">Reorder Level*</Label>
-                <Input id="reorderLevel" type="number" value={newDrug.reorderLevel} onChange={e => setNewDrug({...newDrug, reorderLevel: e.target.value})} />
-              </div>
-              <div className="grid gap-2">
-                <Label htmlFor="packSize">
-                  Pack Size*
-                  <span className="ml-1 text-xs text-muted-foreground">
-                    {newDrug.unit === "Tablet" || newDrug.unit === "Capsule" ? "(tabs/pack)" : newDrug.unit === "Bottle" ? "(ml/bottle)" : newDrug.unit === "Tube" ? "(g/tube)" : newDrug.unit === "Strip" ? "(tabs/strip)" : "(units)"}
-                  </span>
-                </Label>
-                <Input id="packSize" type="number" min="1" value={newDrug.packSize} onChange={e => setNewDrug({...newDrug, packSize: e.target.value})} />
-              </div>
-              <div className="grid gap-2">
-                <Label htmlFor="baseStock" className="text-muted-foreground">Opening Stock</Label>
-                <Input id="baseStock" type="number" placeholder="Optional" value={newDrug.baseStock} onChange={e => setNewDrug({...newDrug, baseStock: e.target.value})} />
-              </div>
-            </div>
-            <div className="grid grid-cols-2 gap-4">
-              <div className="grid gap-2">
-                <Label htmlFor="basePrice" className="text-muted-foreground">Unit Price (Rs)</Label>
-                <Input id="basePrice" type="number" placeholder="Optional" value={newDrug.basePrice} onChange={e => setNewDrug({...newDrug, basePrice: e.target.value})} />
-              </div>
-              <div className="grid gap-2">
-                <Label htmlFor="baseExpiry" className="text-muted-foreground">Opening Stock Expiry</Label>
-                <Input id="baseExpiry" type="date" value={newDrug.expiryDate} onChange={e => setNewDrug({...newDrug, expiryDate: e.target.value})} />
-              </div>
-            </div>
+            {(() => {
+              const isSyrup = ["Syrup", "Suspension", "Liquid"].includes(newDrug.form) || newDrug.unit === "Bottle";
+              const parsedPack = parseFloat(newDrug.packSize) || 0;
+              const parsedPrice = parseFloat(newDrug.basePrice) || 0;
+              const perMlPrice = parsedPack > 0 && parsedPrice > 0 ? (parsedPrice / parsedPack).toFixed(2) : null;
+
+              return (
+                <>
+                  <div className="grid grid-cols-3 gap-4">
+                    <div className="grid gap-2">
+                      <Label htmlFor="reorderLevel">Reorder Level*</Label>
+                      <Input id="reorderLevel" type="number" value={newDrug.reorderLevel} onChange={e => setNewDrug({...newDrug, reorderLevel: e.target.value})} />
+                    </div>
+                    <div className="grid gap-2">
+                      <Label htmlFor="packSize">
+                        {isSyrup ? "Bottle Volume (ml)*" : "Pack Size*"}
+                        <span className="ml-1 text-xs text-muted-foreground">
+                          {isSyrup ? "(ml per bottle)" : newDrug.unit === "Tablet" || newDrug.unit === "Capsule" ? "(tabs/pack)" : newDrug.unit === "Bottle" ? "(ml/bottle)" : newDrug.unit === "Tube" ? "(g/tube)" : newDrug.unit === "Strip" ? "(tabs/strip)" : "(units)"}
+                        </span>
+                      </Label>
+                      <Input id="packSize" type="number" min="1" placeholder={isSyrup ? "e.g. 100" : "1"} value={newDrug.packSize} onChange={e => setNewDrug({...newDrug, packSize: e.target.value})} />
+                    </div>
+                    <div className="grid gap-2">
+                      <Label htmlFor="baseStock" className="text-muted-foreground">
+                        {isSyrup ? "Opening Stock (Bottles)" : "Opening Stock"}
+                      </Label>
+                      <Input id="baseStock" type="number" placeholder="Optional" value={newDrug.baseStock} onChange={e => setNewDrug({...newDrug, baseStock: e.target.value})} />
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="grid gap-2">
+                      <Label htmlFor="basePrice" className="text-muted-foreground">
+                        {isSyrup ? "Bottle Retail Price (Rs)*" : "Unit Price (Rs)"}
+                      </Label>
+                      <Input id="basePrice" type="number" placeholder={isSyrup ? "e.g. 200" : "Optional"} value={newDrug.basePrice} onChange={e => setNewDrug({...newDrug, basePrice: e.target.value})} />
+                    </div>
+                    <div className="grid gap-2">
+                      <Label htmlFor="baseExpiry" className="text-muted-foreground">Opening Stock Expiry</Label>
+                      <Input id="baseExpiry" type="date" value={newDrug.expiryDate} onChange={e => setNewDrug({...newDrug, expiryDate: e.target.value})} />
+                    </div>
+                  </div>
+                  {isSyrup && (
+                    <div className="p-3 bg-blue-500/10 border border-blue-500/30 rounded-lg text-xs space-y-1">
+                      <div className="font-semibold text-blue-600 dark:text-blue-400 flex items-center gap-1.5">
+                        <FlaskConical className="w-4 h-4" />
+                        Syrup / Liquid Proportional Per-ml Pricing
+                      </div>
+                      <p className="text-muted-foreground">
+                        Bottle Price: <strong>Rs. {parsedPrice > 0 ? parsedPrice.toFixed(2) : "200.00"}</strong> ÷ Volume: <strong>{parsedPack > 0 ? parsedPack : 100} ml</strong> = 
+                        <span className="text-primary font-bold font-mono ml-1.5 text-sm">
+                          Rs. {perMlPrice || (parsedPrice > 0 ? (parsedPrice / 100).toFixed(2) : "2.00")} / ml
+                        </span>
+                      </p>
+                      <p className="text-[11px] text-muted-foreground/90 italic">
+                        Patients are billed strictly per milliliter prescribed (e.g. 60 ml × Rs. {perMlPrice || "2.00"}/ml = <strong>Rs. {((parsedPrice > 0 && parsedPack > 0 ? parsedPrice / parsedPack : 2) * 60).toFixed(2)}</strong>, not a whole bottle).
+                      </p>
+                    </div>
+                  )}
+                </>
+              );
+            })()}
           </div>
           <DialogFooter className="gap-2 sm:gap-0">
             <Button variant="outline" onClick={() => setIsAddDrugOpen(false)} disabled={addingDrug}>Cancel</Button>
@@ -930,19 +975,61 @@ export default function SuperAdminInventoryPage() {
                   <Input placeholder="e.g. Tablet, Bottle" value={editingItem.unit} onChange={e => setEditingItem({...editingItem, unit: e.target.value})} />
                 </div>
               </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div className="grid gap-2">
-                  <Label>
-                    Pack Size
-                    <span className="ml-1 text-xs text-muted-foreground">(dose units per stock unit)</span>
-                  </Label>
-                  <Input type="number" min="1" placeholder="e.g. 60 for 60ml bottle" value={editingItem.packSize ?? 1} onChange={e => setEditingItem({...editingItem, packSize: parseInt(e.target.value) || 1})} />
-                </div>
-                <div className="grid gap-2">
-                  <Label>Reorder Level</Label>
-                  <Input type="number" value={editingItem.reorderLevel} onChange={e => setEditingItem({...editingItem, reorderLevel: e.target.value})} />
-                </div>
-              </div>
+              {(() => {
+                const isSyrup = ["Syrup", "Suspension", "Liquid"].includes(editingItem.form || "") || editingItem.unit === "Bottle";
+                return (
+                  <>
+                    <div className="grid grid-cols-2 gap-3">
+                      <div className="grid gap-2">
+                        <Label>
+                          {isSyrup ? "Bottle Volume (ml)" : "Pack Size"}
+                          <span className="ml-1 text-xs text-muted-foreground">
+                            {isSyrup ? "(ml per bottle)" : "(dose units per stock unit)"}
+                          </span>
+                        </Label>
+                        <Input 
+                          type="number" 
+                          min="1" 
+                          placeholder={isSyrup ? "e.g. 100 for 100ml bottle" : "e.g. 60"} 
+                          value={editingItem.packSize ?? 1} 
+                          onChange={e => setEditingItem({...editingItem, packSize: parseInt(e.target.value) || 1})} 
+                        />
+                      </div>
+                      <div className="grid gap-2">
+                        <Label>Reorder Level</Label>
+                        <Input type="number" value={editingItem.reorderLevel} onChange={e => setEditingItem({...editingItem, reorderLevel: e.target.value})} />
+                      </div>
+                    </div>
+
+                    <div className="grid gap-2">
+                      <div className="flex items-center justify-between">
+                        <Label>
+                          {isSyrup ? "Bottle Retail Price (Rs.)" : "Retail Price (Rs.)"}
+                          <span className="ml-1 text-xs text-muted-foreground">
+                            {isSyrup ? "(Full bottle price)" : `(Per single ${editingItem.unit || 'unit'})`}
+                          </span>
+                        </Label>
+                        {isSyrup && Number(editingItem.unitPrice || 0) > 0 && (
+                          <Badge variant="outline" className="text-[11px] font-mono text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/30 border-emerald-300">
+                            Rs. {(Number(editingItem.unitPrice || 0) / (editingItem.packSize || 1)).toFixed(2)} / ml
+                          </Badge>
+                        )}
+                      </div>
+                      <Input
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        placeholder="0.00"
+                        value={editingItem.unitPrice ?? ""}
+                        onChange={e => setEditingItem({...editingItem, unitPrice: parseFloat(e.target.value) || 0})}
+                      />
+                      <p className="text-[11px] text-muted-foreground">
+                        Updating this price applies forward-only to active stock batches and preserves historical audit records.
+                      </p>
+                    </div>
+                  </>
+                );
+              })()}
             </div>
           )}
           <DialogFooter>

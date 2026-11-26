@@ -257,6 +257,10 @@ export default function ExtraServicesDashboard() {
 
   // Toggle procedure completion manually
   const handleToggleStatus = async (item: QueuedExtraService) => {
+    if (item.status === "CANCELLED") {
+      toast.error("Cannot modify status: This procedure has been cancelled/refunded.");
+      return;
+    }
     const newStatus = item.status === "COMPLETED" ? "BOOKED" : "COMPLETED";
     try {
       const activeToken = token || (typeof window !== "undefined" ? localStorage.getItem("token") : null);
@@ -344,6 +348,11 @@ export default function ExtraServicesDashboard() {
 
   // Order status update
   const handleUpdateOrderStatus = async (orderId: string, newStatus: string) => {
+    const existingOrder = orders.find(o => o.id === orderId);
+    if (existingOrder?.status === "CANCELLED") {
+      toast.error("Cannot modify status: This order has been cancelled/refunded.");
+      return;
+    }
     setUpdatingStatusId(orderId);
     try {
       const activeToken = token || (typeof window !== "undefined" ? localStorage.getItem("token") : null);
@@ -1301,28 +1310,36 @@ export default function ExtraServicesDashboard() {
                                 <Upload className="w-3.5 h-3.5 mr-1" /> Files
                               </Button>
 
-                              {order.status === "PENDING" && (
-                                <Button
-                                  size="sm"
-                                  variant="ghost"
-                                  className="h-7 text-xs text-blue-600"
-                                  disabled={updatingStatusId === order.id}
-                                  onClick={() => handleUpdateOrderStatus(order.id, "IN_PROGRESS")}
-                                >
-                                  Start
-                                </Button>
-                              )}
+                              {order.status === "CANCELLED" ? (
+                                <Badge variant="outline" className="text-xs bg-red-500/15 text-red-600 border border-red-500/30">
+                                  Cancelled
+                                </Badge>
+                              ) : (
+                                <>
+                                  {order.status === "PENDING" && (
+                                    <Button
+                                      size="sm"
+                                      variant="ghost"
+                                      className="h-7 text-xs text-blue-600"
+                                      disabled={updatingStatusId === order.id}
+                                      onClick={() => handleUpdateOrderStatus(order.id, "IN_PROGRESS")}
+                                    >
+                                      Start
+                                    </Button>
+                                  )}
 
-                              {order.status !== "COMPLETED" && (
-                                <Button
-                                  size="sm"
-                                  variant="ghost"
-                                  className="h-7 text-xs text-green-600"
-                                  disabled={updatingStatusId === order.id}
-                                  onClick={() => handleUpdateOrderStatus(order.id, "COMPLETED")}
-                                >
-                                  Complete
-                                </Button>
+                                  {order.status !== "COMPLETED" && (
+                                    <Button
+                                      size="sm"
+                                      variant="ghost"
+                                      className="h-7 text-xs text-green-600"
+                                      disabled={updatingStatusId === order.id}
+                                      onClick={() => handleUpdateOrderStatus(order.id, "COMPLETED")}
+                                    >
+                                      Complete
+                                    </Button>
+                                  )}
+                                </>
                               )}
                             </div>
                           </TableCell>

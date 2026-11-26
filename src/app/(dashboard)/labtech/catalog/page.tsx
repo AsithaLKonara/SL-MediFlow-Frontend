@@ -148,7 +148,7 @@ export default function LabCatalogManager() {
 
         {/* Right: Template Builder */}
         <Card className="md:col-span-2 shadow-sm h-[75vh] overflow-auto">
-          <CardHeader className="flex flex-row items-center justify-between sticky top-0 bg-white z-10 border-b pb-4">
+          <CardHeader className="flex flex-row items-center justify-between sticky top-0 bg-card z-10 border-b pb-4">
             <div>
               <CardTitle>{selectedTest ? `Template: ${selectedTest.name}` : "Select a test to design its template"}</CardTitle>
               <CardDescription>Define the biomarkers, units, and reference ranges.</CardDescription>

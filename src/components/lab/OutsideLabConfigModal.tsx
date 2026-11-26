@@ -23,6 +23,8 @@ export interface CatalogTestItem {
   category?: string;
   isOutsideTest?: boolean;
   hospitalCommission?: number | null;
+  commissionType?: "FLAT" | "PERCENT" | string | null;
+  outsourceCost?: number | null;
   outsourcedCenter?: string | null;
 }
 
@@ -74,7 +76,17 @@ export default function OutsideLabConfigModal({
     const test = catalogTests.find((t) => t.id === selectedTestId);
     if (test) {
       setIsOutsideTest(test.isOutsideTest ?? true);
-      setBasePrice(test.price ? test.price.toString() : "3500");
+
+      // 1. Partner Base Cost: Priority to test.outsourceCost (the true outside lab cost)
+      if (test.outsourceCost !== undefined && test.outsourceCost !== null && test.outsourceCost > 0) {
+        setBasePrice(test.outsourceCost.toString());
+      } else if (test.price !== undefined && test.price !== null && test.price > 0) {
+        setBasePrice(test.price.toString());
+      } else {
+        setBasePrice("3500");
+      }
+
+      // 2. Outsourced Partner Center
       if (test.outsourcedCenter) {
         if (OUTSIDE_CENTERS.includes(test.outsourcedCenter)) {
           setOutsourcedCenter(test.outsourcedCenter);
@@ -86,12 +98,15 @@ export default function OutsideLabConfigModal({
         setOutsourcedCenter("Asiri Laboratories");
       }
 
+      // 3. Commission Type & Value
+      const rawCommType = test.commissionType?.toUpperCase();
+      const isPercent = rawCommType === "PERCENT" || rawCommType === "PERCENTAGE";
+      setCommissionType(isPercent ? "PERCENT" : "FLAT");
+
       if (test.hospitalCommission !== undefined && test.hospitalCommission !== null) {
-        setCommissionType("FLAT");
         setCommissionValue(test.hospitalCommission.toString());
       } else {
-        setCommissionType("FLAT");
-        setCommissionValue("500");
+        setCommissionValue(isPercent ? "20" : "500");
       }
     }
   }, [selectedTestId, catalogTests]);
@@ -296,6 +311,7 @@ export default function OutsideLabConfigModal({
                     <select
                       value={commissionType}
                       onChange={(e: any) => setCommissionType(e.target.value)}
+                      data-testid="select-commission-type"
                       className="px-2 py-2 rounded-lg border bg-background text-xs font-semibold outline-none"
                     >
                       <option value="FLAT">Flat (LKR)</option>

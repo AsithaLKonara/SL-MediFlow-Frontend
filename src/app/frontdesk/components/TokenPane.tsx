@@ -4,7 +4,9 @@ import { useState, useRef, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Users, Ticket, Phone, Search, PlusCircle, FileText, CheckCircle, Loader2, FlaskConical, RefreshCw, UserRound, Stethoscope, FilePlus2, Calendar as CalendarIcon, Trash2, Plus, ShoppingBag, Clock } from "lucide-react";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Users, Ticket, Phone, Search, PlusCircle, FileText, CheckCircle, Loader2, FlaskConical, RefreshCw, UserRound, Stethoscope, FilePlus2, Calendar as CalendarIcon, Trash2, Plus, ShoppingBag, Clock, User } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogClose } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -24,8 +26,9 @@ import { io, Socket } from "socket.io-client";
 import { useAuth } from "@/components/providers/AuthProvider";
 import { useBarcodeScanner } from "@/hooks/useBarcodeScanner";
 import { sortDoctorsWithOpdFirst, isOpdDoctor } from "@/lib/doctor-utils";
-import { calculateDispenseQuantity, calculateStockUnits, formatDispenseLabel } from "@/lib/prescriptionUtils";
+import { calculateDispenseQuantity, calculateStockUnits, formatDispenseLabel, isSyrupMedication, calculateSyrupLineItem } from "@/lib/prescriptionUtils";
 import { useDoctors, useLabCatalog, useExtraServices } from "@/hooks/useMasterData";
+import { parseClientAge, formatAgeDisplay, formatAgePill } from "@/lib/patientAgeUtils";
 
 interface Doctor {
   id: string;
@@ -51,6 +54,7 @@ interface PrescriptionItem {
   medicineId: string | null;
   drugName: string;
   dosage?: string;
+  doseUnit?: string;
   frequency?: string;
   duration?: string;
   instructions?: string;
@@ -59,6 +63,7 @@ interface PrescriptionItem {
     id: string;
     name: string;
     unit?: string;
+    form?: string;
     packSize?: number;
     retailPrice?: number | null;
     stockBatches?: { unitPrice: number; currentQuantity?: number }[];
@@ -92,6 +97,7 @@ interface GeneratedToken {
   department: string;
   date: string;
   patientName: string;
+  patientAge?: string | number;
   patientId?: string;
   tests?: string[];
   visitId?: string;
@@ -120,6 +126,26 @@ export function TokenPane() {
   const [searchQuery, setSearchQuery] = useState("");
   const [patientName, setPatientName] = useState("");
   const [patientPhone, setPatientPhone] = useState("");
+  const [noPhone, setNoPhone] = useState(false);
+  const [savedPhone, setSavedPhone] = useState("");
+
+  const generateSystematicPatientCode = useCallback(() => {
+    const timestamp = Date.now().toString().slice(-6);
+    const randomPart = Math.random().toString(36).substring(2, 5).toUpperCase();
+    return `WALKIN-${timestamp}-${randomPart}`;
+  }, []);
+
+  const handleNoPhoneToggle = useCallback((checked: boolean) => {
+    setNoPhone(checked);
+    if (checked) {
+      setSavedPhone(patientPhone);
+      const generatedCode = generateSystematicPatientCode();
+      setPatientPhone(generatedCode);
+    } else {
+      const restored = savedPhone.startsWith("WALKIN-") ? "" : savedPhone;
+      setPatientPhone(restored);
+    }
+  }, [patientPhone, savedPhone, generateSystematicPatientCode]);
   const [patientAge, setPatientAge] = useState("");
   const [patientLookupResult, setPatientLookupResult] = useState<{ found: boolean; message: string } | null>(null);
 
@@ -128,6 +154,7 @@ export function TokenPane() {
 
   const [patientSearchResults, setPatientSearchResults] = useState<any[]>([]);
   const [isPatientSearchOpen, setIsPatientSearchOpen] = useState(false);
+  const [isSearchingPatient, setIsSearchingPatient] = useState(false);
 
   const [doctors, setDoctors] = useState<Doctor[]>([]);
   const [labCatalog, setLabCatalog] = useState<LabTest[]>([]);
@@ -317,6 +344,8 @@ export function TokenPane() {
     setIsNewPatientForPhone(false);
     setPatientName("");
     setPatientPhone("");
+    setNoPhone(false);
+    setSavedPhone("");
     setPatientAge("");
     setSelectedDocId(null);
     setSelectedTestIds(new Set());
@@ -443,6 +472,7 @@ export function TokenPane() {
     const timer = setTimeout(() => {
       if (searchQuery.length >= 3) {
         setPatientPhone(searchQuery); // auto-sync with phone
+        setIsSearchingPatient(true);
         apiFetch(`${process.env.NEXT_PUBLIC_API_URL}/reception/patients?q=${searchQuery}`)
           .then(r => r.json())
           .then(data => {
@@ -456,12 +486,14 @@ export function TokenPane() {
               setPatientLookupResult({ found: false, message: "No match found. Use quick register." });
             }
           })
-          .catch(console.error);
+          .catch(console.error)
+          .finally(() => setIsSearchingPatient(false));
       } else {
         setPatientPhone(searchQuery);
         setPatientSearchResults([]);
         setIsPatientSearchOpen(false);
         setPatientLookupResult(null);
+        setIsSearchingPatient(false);
       }
     }, 300);
     return () => clearTimeout(timer);
@@ -472,8 +504,9 @@ export function TokenPane() {
     setIsNewPatientForPhone(false);
     setSearchQuery(patient.phone);
     setPatientPhone(patient.phone);
+    setNoPhone(false);
     setPatientName(patient.fullName);
-    setPatientAge(patient.ageFallback ? patient.ageFallback.toString() : "");
+    setPatientAge(patient.patientAge ? String(patient.patientAge) : (patient.ageFallback ? patient.ageFallback.toString() : ""));
     setIsPatientSearchOpen(false);
     setPatientLookupResult({ found: true, message: `Selected: ${patient.fullName}` });
   };
@@ -482,6 +515,7 @@ export function TokenPane() {
     setSelectedPatientId(null);
     setIsNewPatientForPhone(true);
     setPatientPhone(phoneNum);
+    setNoPhone(false);
     setPatientName("");
     setPatientAge("");
     setIsPatientSearchOpen(false);
@@ -489,6 +523,20 @@ export function TokenPane() {
   };
 
   const handleGenerateToken = async () => {
+    if (!noPhone && (!patientPhone || !patientPhone.trim())) {
+      toast.error("Patient Phone Number is required.");
+      return;
+    }
+    if (!patientName || !patientName.trim()) {
+      toast.error("Patient Full Name is required.");
+      return;
+    }
+    const ageResult = parseClientAge(patientAge);
+    if (!ageResult.valid) {
+      toast.error(ageResult.message || "Valid Patient Age is required (1-130).");
+      return;
+    }
+
     if (!selectedDocId && selectedTestIds.size === 0 && selectedServiceIds.size === 0) {
       toast.error("Please select a doctor, lab test, or extra service.");
       return;
@@ -539,14 +587,21 @@ export function TokenPane() {
       return { id: svcId, name: svc?.title || "Extra Service", price };
     });
 
+    const effectivePatientPhone = noPhone
+      ? (patientPhone && patientPhone.trim() ? patientPhone : generateSystematicPatientCode())
+      : patientPhone;
+
     sendTokenToPOS({
       patientId: selectedPatientId || undefined,
       isNewPatient: isNewPatientForPhone,
       patientName: patientName || "Walk-in Patient",
-      patientPhone,
-      ageFallback: patientAge ? parseInt(patientAge, 10) : undefined,
+      patientPhone: effectivePatientPhone,
+      age: `${ageResult.value}${ageResult.unit}`,
+      patientAge: `${ageResult.value}${ageResult.unit}`,
+      ageFallback: ageResult.unit === 'M' ? Math.floor(ageResult.value / 12) : ageResult.value,
       doctorId: selectedDocId,
       doctorName: selectedDoc?.fullName,
+      roomNumber: selectedDoc?.roomNumber || undefined,
       doctorFee,
       doctorTokenNumber: selectedDocToken || undefined,
       isUpfront,
@@ -577,19 +632,35 @@ export function TokenPane() {
       .filter((item) => item.medicineId && item.medicine)
       .map((item) => {
         const doseQty = item.dispenseQty || calculateDispenseQuantity(item);
-        const stockQty = calculateStockUnits(doseQty, item.medicine?.packSize ?? 1, item.medicine?.unit);
+        const packSize = item.medicine?.packSize ?? 1;
+        const stockQty = calculateStockUnits(doseQty, packSize, item.medicine?.unit);
         const finalQty = item.dispenseQty != null && Number(item.dispenseQty) >= 1 ? Number(item.dispenseQty) : stockQty;
+        const activeBatches = (item.medicine!.stockBatches || []).filter((b: any) => (b.currentQuantity ?? 1) > 0);
+        const bottlePrice = activeBatches.length > 0
+          ? activeBatches[0].unitPrice
+          : (item.medicine!.stockBatches?.[0]?.unitPrice ?? item.medicine!.retailPrice ?? 0);
+        const syrup = isSyrupMedication({ form: item.medicine?.form, doseUnit: item.doseUnit, unit: item.medicine?.unit, packSize });
+        const volumeMl = syrup ? doseQty : 0;
+        const syrupLine = syrup && packSize > 1
+          ? calculateSyrupLineItem(volumeMl, bottlePrice, packSize)
+          : null;
+
         return {
           id: item.medicine!.id,
           name: item.medicine!.name,
-          qty: finalQty,
-          price: item.medicine!.stockBatches?.[0]?.unitPrice ?? item.medicine!.retailPrice ?? 0,
+          qty: syrup ? volumeMl : finalQty,
+          price: syrup && syrupLine ? syrupLine.pricePerMl : bottlePrice,
           dosage: item.dosage,
           frequency: item.frequency,
           duration: item.duration,
           instructions: item.instructions,
           unit: item.medicine?.unit,
-          packSize: item.medicine?.packSize
+          packSize,
+          isSyrup: syrup,
+          bottlePrice: syrup ? bottlePrice : undefined,
+          syrupVolumeMl: syrup ? volumeMl : undefined,
+          syrupPricePerMl: syrup && syrupLine ? syrupLine.pricePerMl : undefined,
+          syrupLineTotal: syrup && syrupLine ? syrupLine.lineTotal : undefined,
         };
       });
 
@@ -690,7 +761,7 @@ export function TokenPane() {
             status: rxFromApi.status || "PENDING",
             items: (rxFromApi.items || []).map((i: any) => {
               const doseQty = i.dispenseQty || calculateDispenseQuantity(i);
-              const stockQty = calculateStockUnits(doseQty, i.medicine?.packSize ?? 1, i.medicine?.unit);
+              const stockQty = calculateStockUnits(doseQty, i.medicine?.packSize ?? 1, i.medicine?.unit, i.medicine?.form, i.doseUnit);
               const finalQty = i.dispenseQty != null && Number(i.dispenseQty) >= 1 ? Number(i.dispenseQty) : stockQty;
               return {
                 id: i.id,
@@ -752,7 +823,7 @@ export function TokenPane() {
             status: barcodeData.status || "PENDING",
             items: (barcodeData.items || []).map((i: any) => {
               const doseQty = i.dispenseQty || calculateDispenseQuantity(i);
-              const stockQty = calculateStockUnits(doseQty, i.medicine?.packSize ?? 1, i.medicine?.unit);
+              const stockQty = calculateStockUnits(doseQty, i.medicine?.packSize ?? 1, i.medicine?.unit, i.medicine?.form, i.doseUnit);
               const finalQty = i.dispenseQty != null && Number(i.dispenseQty) >= 1 ? Number(i.dispenseQty) : stockQty;
               return {
                 id: i.id,
@@ -818,6 +889,7 @@ export function TokenPane() {
             tokenNumber={generatedToken.queueNumber}
             doctorName={generatedToken.doctorName}
             patientName={generatedToken.patientName}
+            patientAge={generatedToken.patientAge}
             date={new Date().toLocaleDateString()}
             roomNumber={generatedToken.roomNumber}
           />
@@ -829,6 +901,7 @@ export function TokenPane() {
             doctorName={generatedToken.doctorName}
             roomNumber={generatedToken.roomNumber}
             patientName={generatedToken.patientName}
+            patientAge={generatedToken.patientAge}
             date={new Date().toISOString()}
             invoice={generatedToken.invoice}
           />
@@ -844,7 +917,14 @@ export function TokenPane() {
             date={new Date(selectedRxForPrint.createdAt).toLocaleDateString()}
             medicines={selectedRxForPrint.items.map(item => {
               const doseQty = item.dispenseQty || calculateDispenseQuantity(item);
-              const stockQty = calculateStockUnits(doseQty, item.medicine?.packSize ?? 1, item.medicine?.unit);
+              const packSize = item.medicine?.packSize ?? 1;
+              const isSyrup = isSyrupMedication({
+                form: item.medicine?.form,
+                unit: item.medicine?.unit,
+                doseUnit: item.doseUnit,
+                packSize
+              });
+              const stockQty = calculateStockUnits(doseQty, packSize, item.medicine?.unit, item.medicine?.form, item.doseUnit);
               const finalQty = item.dispenseQty != null && Number(item.dispenseQty) >= 1 ? Number(item.dispenseQty) : stockQty;
               return {
                 name: item.drugName || item.medicine?.name || "Medication",
@@ -853,7 +933,7 @@ export function TokenPane() {
                 duration: item.duration,
                 instructions: item.instructions,
                 dispenseQty: finalQty,
-                unit: item.medicine?.unit
+                unit: isSyrup ? "ml" : item.medicine?.unit
               };
             })}
           />
@@ -888,15 +968,23 @@ export function TokenPane() {
                 <Phone className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
                 <Input
                   placeholder="Search by phone number..."
-                  className="pl-9 bg-card border-border"
+                  className="pl-9 pr-9 bg-card border-border"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   onFocus={() => { if (searchQuery.length >= 3) setIsPatientSearchOpen(true) }}
                 />
+                {isSearchingPatient && (
+                  <Loader2 className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-primary animate-spin" />
+                )}
 
                 {isPatientSearchOpen && (
                   <div className="absolute z-50 w-full mt-1 bg-popover border border-border rounded-md shadow-md max-h-56 overflow-y-auto">
-                    {patientSearchResults.length > 0 ? (
+                    {isSearchingPatient ? (
+                      <div className="p-3 text-center text-xs text-muted-foreground flex items-center justify-center gap-2">
+                        <Loader2 className="w-3.5 h-3.5 animate-spin text-primary" />
+                        <span>Searching registered patients...</span>
+                      </div>
+                    ) : patientSearchResults.length > 0 ? (
                       <ul className="py-1 divide-y divide-border/50">
                         <div className="px-3 py-1.5 text-xs font-semibold text-muted-foreground bg-muted/50">
                           Registered Patients for this Phone ({patientSearchResults.length}):
@@ -912,7 +1000,7 @@ export function TokenPane() {
                                 {p.fullName}
                                 {p.gender && <span className="text-[10px] uppercase font-normal px-1.5 py-0.5 rounded bg-muted text-muted-foreground">{p.gender}</span>}
                               </div>
-                              <div className="text-xs text-muted-foreground">{p.phone} • {p.ageFallback ? `${p.ageFallback} yrs` : "No age"} {p.patientId ? `• MRN: ${p.patientId}` : ''}</div>
+                              <div className="text-xs text-muted-foreground">{p.phone} • {formatAgeDisplay(p.patientAge || p.ageFallback)} {p.patientId ? `• MRN: ${p.patientId}` : ''}</div>
                             </div>
                             <span className="text-xs text-primary font-medium">Select</span>
                           </li>
@@ -955,7 +1043,7 @@ export function TokenPane() {
                   <div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
                   <span className="text-xs text-muted-foreground font-medium">Selected Patient:</span>
                   <span className="font-semibold text-foreground">{patientName}</span>
-                  <span className="text-xs text-muted-foreground">({patientAge ? `${patientAge} yrs` : "No age"}, {patientPhone})</span>
+                  <span className="text-xs text-muted-foreground">({patientAge ? formatAgeDisplay(patientAge) : "No age"}, {patientPhone})</span>
                 </div>
                 <button
                   type="button"
@@ -997,23 +1085,90 @@ export function TokenPane() {
               </p>
             )}
 
-            {/* Quick Registration Form */}
+            {/* Patient Registration Form */}
             <div className="pt-2 border-t border-border mt-2 space-y-4">
-              <h3 className="font-medium text-muted-foreground text-sm flex items-center gap-2">
-                <PlusCircle className="w-4 h-4" /> Quick Register (Optional)
+              <h3 className="font-semibold text-foreground text-sm flex items-center gap-2">
+                <User className="w-4 h-4 text-primary" /> Patient Information <span className="text-red-500 font-bold">* (Mandatory)</span>
               </h3>
               <div className="grid grid-cols-3 gap-3">
                 <div className="space-y-1">
-                  <label className="text-xs text-muted-foreground">Full Name</label>
-                  <Input value={patientName} onChange={(e) => setPatientName(e.target.value)} placeholder="John Doe" className="bg-card border-border" />
+                  <label className="text-xs font-medium text-foreground flex items-center gap-1">
+                    Full Name <span className="text-red-500">*</span>
+                  </label>
+                  <Input 
+                    data-testid="input-walkin-name"
+                    value={patientName} 
+                    onChange={(e) => setPatientName(e.target.value)} 
+                    placeholder="e.g. John Doe" 
+                    className={cn("bg-card border-border", !patientName.trim() && "border-amber-500/50")} 
+                  />
                 </div>
                 <div className="space-y-1">
-                  <label className="text-xs text-muted-foreground">Age</label>
-                  <Input type="number" value={patientAge} onChange={(e) => setPatientAge(e.target.value)} placeholder="45" className="bg-card border-border" />
+                  <label htmlFor="input-walkin-age" className="text-xs font-medium text-foreground flex items-center gap-1">
+                    Age <span className="text-red-500">*</span>
+                  </label>
+                  <Input 
+                    id="input-walkin-age"
+                    data-testid="input-walkin-age"
+                    type="text" 
+                    value={patientAge} 
+                    onChange={(e) => setPatientAge(e.target.value)} 
+                    placeholder="e.g. 25, 25Y, or 11M" 
+                    aria-describedby="walkin-age-helper"
+                    aria-required="true"
+                    className={cn("bg-card border-border", (!patientAge || !parseClientAge(patientAge).valid) && "border-amber-500/50")} 
+                  />
+                  {patientAge.trim() && (
+                    <div 
+                      id="walkin-age-helper"
+                      data-testid="walkin-age-helper" 
+                      className={cn("text-[11px] font-medium pt-0.5", parseClientAge(patientAge).valid ? "text-primary" : "text-amber-500")}
+                    >
+                      {parseClientAge(patientAge).message}
+                    </div>
+                  )}
                 </div>
-                <div className="space-y-1">
-                  <label className="text-xs text-muted-foreground">Phone (For SMS)</label>
-                  <Input value={patientPhone} onChange={(e) => setPatientPhone(e.target.value)} placeholder="077..." className="bg-card border-border" />
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <label className="text-xs font-medium text-foreground flex items-center gap-1">
+                      Phone (For SMS) {!noPhone && <span className="text-red-500">*</span>}
+                    </label>
+                    {noPhone && (
+                      <span 
+                        data-testid="badge-system-generated-id" 
+                        className="text-[10px] font-mono font-medium px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20"
+                      >
+                        System Generated ID
+                      </span>
+                    )}
+                  </div>
+                  <Input 
+                    data-testid="input-walkin-phone"
+                    value={patientPhone} 
+                    onChange={(e) => setPatientPhone(e.target.value)} 
+                    placeholder={noPhone ? "System generated code" : "e.g. 077..."} 
+                    disabled={noPhone}
+                    readOnly={noPhone}
+                    className={cn(
+                      "bg-card border-border", 
+                      !noPhone && !patientPhone.trim() && "border-amber-500/50",
+                      noPhone && "bg-muted/50 font-mono text-muted-foreground cursor-not-allowed select-all"
+                    )} 
+                  />
+                  <div className="flex items-center gap-2 pt-0.5">
+                    <Checkbox 
+                      id="no-phone-fallback-checkbox"
+                      data-testid="checkbox-no-phone"
+                      checked={noPhone} 
+                      onCheckedChange={(checked) => handleNoPhoneToggle(!!checked)} 
+                    />
+                    <label 
+                      htmlFor="no-phone-fallback-checkbox" 
+                      className="text-xs text-muted-foreground select-none cursor-pointer hover:text-foreground transition-colors"
+                    >
+                      Don't have phone number
+                    </label>
+                  </div>
                 </div>
               </div>
             </div>
@@ -1160,7 +1315,7 @@ export function TokenPane() {
                             </span>
                           )}
                         </div>
-                        <ScrollArea className="flex-1 p-2">
+                        <div className="flex-1 min-h-0 overflow-y-auto p-2 scrollbar-thin max-h-[160px]" data-testid="doctor-tokens-matrix">
                           <div className="grid grid-cols-5 gap-2">
                             {docTokens.map(t => {
                               const isBooked = t.status !== "AVAILABLE";
@@ -1182,7 +1337,7 @@ export function TokenPane() {
                               );
                             })}
                           </div>
-                        </ScrollArea>
+                        </div>
                       </div>
                     </div>
                   </div>
@@ -1539,6 +1694,7 @@ export function TokenPane() {
 
             <div className="p-4 border-t border-border bg-background mt-auto">
               <Button
+                data-testid="btn-send-token-pos-checkout"
                 className="w-full h-12 text-lg bg-blue-600 hover:bg-blue-700 text-white dark:bg-blue-600 dark:hover:bg-blue-700 shadow-sm"
                 onClick={handleGenerateToken}
                 disabled={!selectedDocId && selectedTestIds.size === 0 && selectedServiceIds.size === 0}
@@ -1661,7 +1817,7 @@ export function TokenPane() {
                         >
                           {isInPos ? (
                             <>
-                              <CheckCircle className="w-3.5 h-3.5 text-white/90" />
+                              <CheckCircle className="w-3.5 h-3.5 text-primary-foreground" />
                               Active in POS (Manage & Print)
                             </>
                           ) : (

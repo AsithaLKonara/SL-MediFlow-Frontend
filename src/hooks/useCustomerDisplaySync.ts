@@ -39,13 +39,13 @@ export function useCustomerDisplaySync(socketState: SyncState) {
         ? socketState.checkout
         : broadcastState.status === "PAYMENT" &&
           (broadcastState.paymentMethod === "QR" || broadcastState.paymentMethod === "BANK")
-        ? { method: broadcastState.paymentMethod, status: "PAYING" as const }
+        ? { method: broadcastState.paymentMethod as "QR" | "BANK", status: "PAYING" as const }
         : socketState.checkout;
 
     return {
       cart:
         preferLocalCart && broadcastState.items
-          ? broadcastState.items.map((item, idx) => ({
+          ? broadcastState.items.map((item: any, idx: number) => ({
               id: item.id || `bc-${idx}`,
               name: item.name,
               qty: item.qty,

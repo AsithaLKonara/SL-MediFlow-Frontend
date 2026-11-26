@@ -146,7 +146,12 @@ export function CancelAppointmentModal({
               <Button variant="outline" onClick={handleClose}>
                 Later / Close
               </Button>
-              <Button onClick={handleGoToRefund} className="bg-amber-600 hover:bg-amber-700 text-white gap-2">
+              <Button
+                id="btn-modal-process-refund"
+                data-testid="btn-modal-process-refund"
+                onClick={handleGoToRefund}
+                className="bg-red-600 hover:bg-red-500 active:bg-red-700 text-white font-bold border border-red-500 shadow-sm gap-2"
+              >
                 Process Refund <ArrowRight className="w-4 h-4" />
               </Button>
             </DialogFooter>
@@ -219,9 +224,12 @@ export function CancelAppointmentModal({
                 Keep Appointment
               </Button>
               <Button
+                id="btn-confirm-cancel-appointment"
+                data-testid="btn-confirm-cancel-appointment"
                 variant="destructive"
                 onClick={handleCancelAppointment}
                 disabled={isSubmitting}
+                className="bg-red-600 hover:bg-red-500 active:bg-red-700 text-white font-bold border border-red-500 shadow-sm"
               >
                 {isSubmitting ? "Cancelling..." : "Confirm Cancellation"}
               </Button>

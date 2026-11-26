@@ -12,6 +12,47 @@ export interface DoctorPaymentItem {
   cashDisbursed?: number;
 }
 
+export interface OutsourceLabCenterItem {
+  centerName: string;
+  testCount: number;
+  grossCollected: number;
+  partnerCost: number;
+  hospitalCommission: number;
+  cashDisbursed: number;
+}
+
+export interface OutsourceLabTestItem {
+  testName: string;
+  centerName: string;
+  tokenNumber?: string;
+  patientName?: string;
+  grossPrice: number;
+  partnerCost: number;
+  commission: number;
+}
+
+export interface OutsourceLabSummary {
+  totalTests: number;
+  grossCollected: number;
+  partnerCost: number;
+  hospitalCommission: number;
+  cashDisbursed: number;
+  pendingDisbursement: number;
+  inHouseLabSales: number;
+  centers: OutsourceLabCenterItem[];
+  testItems?: OutsourceLabTestItem[];
+}
+
+export interface HospitalNetEarnings {
+  doctorCommissions: number;
+  outsourceLabCommissions: number;
+  totalHospitalCommission: number;
+  inHouseLabRevenue?: number;
+  pharmacyGrossRevenue?: number;
+  extraServicesRevenue?: number;
+  totalHospitalGrossEarnings?: number;
+}
+
 export interface ShiftSummaryData {
   shiftId: string;
   shiftRef: string;
@@ -33,7 +74,9 @@ export interface ShiftSummaryData {
   nonCashTotal?: number;
   grossSales: number;
   totalSales?: number;
+  totalDiscounts?: number;
   cashRefundsTotal: number;
+  nonCashRefundsTotal?: number;
   totalRefunds?: number;
   netSales: number;
   todayHospitalTotalSales?: number;
@@ -41,6 +84,8 @@ export interface ShiftSummaryData {
     consultations: number;
     pharmacy: number;
     lab: number;
+    inHouseLab?: number;
+    outsourceLab?: number;
     extraServices: number;
     other: number;
   };
@@ -49,6 +94,12 @@ export interface ShiftSummaryData {
   cashCollected?: number;
   cashRefunds?: number;
   doctorCashDisbursed?: number;
+  doctorBankDisbursed?: number;
+  totalDoctorBankDisbursed?: number;
+  outsourceLabCashDisbursed?: number;
+  generalCashExpenses?: number;
+  cashExpenses?: number;
+  totalExpenses?: number;
   expectedCash: number;
   declaredCash: number;
   actualCash?: number;
@@ -72,6 +123,9 @@ export interface ShiftSummaryData {
     cashDisbursed: number;
     disbursedAt: string | Date;
   }>;
+
+  outsourceLabSummary?: OutsourceLabSummary;
+  hospitalNetEarnings?: HospitalNetEarnings;
 }
 
 export interface ShiftSummaryReceiptProps {
@@ -199,6 +253,18 @@ export const ShiftSummaryReceipt = forwardRef<HTMLDivElement, ShiftSummaryReceip
                   <span>- Laboratory:</span>
                   <span>{formatCurrency(summary.departmentSales.lab)}</span>
                 </div>
+                {Boolean(summary.departmentSales.outsourceLab && summary.departmentSales.outsourceLab > 0) && (
+                  <div className="pl-2 space-y-0.5 text-[10px] text-gray-600">
+                    <div className="flex justify-between">
+                      <span>· In-House Tests:</span>
+                      <span>{formatCurrency(summary.departmentSales.inHouseLab ?? (summary.departmentSales.lab - (summary.departmentSales.outsourceLab || 0)))}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span>· Outsource Tests:</span>
+                      <span>{formatCurrency(summary.departmentSales.outsourceLab)}</span>
+                    </div>
+                  </div>
+                )}
                 {summary.departmentSales.extraServices > 0 && (
                   <div className="flex justify-between text-gray-700">
                     <span>- Extra Services:</span>
@@ -214,18 +280,50 @@ export const ShiftSummaryReceipt = forwardRef<HTMLDivElement, ShiftSummaryReceip
               <span>Cash Sales:</span>
               <span>{formatCurrency(summary.systemCashTotal)}</span>
             </div>
-            <div className="flex justify-between">
-              <span>Card / Bank / QR:</span>
-              <span>{formatCurrency(nonCash)}</span>
-            </div>
+            {summary.systemCardTotal > 0 && (
+              <div className="flex justify-between">
+                <span>Card Sales:</span>
+                <span>{formatCurrency(summary.systemCardTotal)}</span>
+              </div>
+            )}
+            {(summary.systemBankTotal ?? 0) > 0 && (
+              <div className="flex justify-between">
+                <span>Bank Transfer:</span>
+                <span>{formatCurrency(summary.systemBankTotal ?? 0)}</span>
+              </div>
+            )}
+            {(summary.systemQrTotal ?? 0) > 0 && (
+              <div className="flex justify-between">
+                <span>QR Sales:</span>
+                <span>{formatCurrency(summary.systemQrTotal ?? 0)}</span>
+              </div>
+            )}
+            {summary.systemCardTotal === 0 && (summary.systemBankTotal ?? 0) === 0 && (summary.systemQrTotal ?? 0) === 0 && nonCash > 0 && (
+              <div className="flex justify-between">
+                <span>Card / Bank / QR:</span>
+                <span>{formatCurrency(nonCash)}</span>
+              </div>
+            )}
             <div className="flex justify-between font-bold border-t border-dotted border-black pt-0.5">
               <span>Gross Shift Sales:</span>
               <span>{formatCurrency(grossSales)}</span>
             </div>
+            {(summary.totalDiscounts ?? 0) > 0 && (
+              <div className="flex justify-between text-gray-700">
+                <span>(-) Total Discounts:</span>
+                <span>-{formatCurrency(summary.totalDiscounts ?? 0)}</span>
+              </div>
+            )}
             {summary.cashRefundsTotal > 0 && (
               <div className="flex justify-between text-gray-700">
                 <span>(-) Cash Refunds:</span>
                 <span>-{formatCurrency(summary.cashRefundsTotal)}</span>
+              </div>
+            )}
+            {(summary.nonCashRefundsTotal ?? 0) > 0 && (
+              <div className="flex justify-between text-gray-700">
+                <span>(-) Non-Cash Refunds:</span>
+                <span>-{formatCurrency(summary.nonCashRefundsTotal ?? 0)}</span>
               </div>
             )}
             <div className="flex justify-between font-black text-[12px] border-t border-black pt-1">
@@ -263,6 +361,24 @@ export const ShiftSummaryReceipt = forwardRef<HTMLDivElement, ShiftSummaryReceip
               <div className="flex justify-between text-amber-900">
                 <span>(-) Doctor Payouts:</span>
                 <span>-{formatCurrency(summary.doctorCashDisbursed)}</span>
+              </div>
+            )}
+            {(summary.outsourceLabCashDisbursed ?? 0) > 0 && (
+              <div className="flex justify-between text-rose-900">
+                <span>(-) Outsource Lab Payments:</span>
+                <span>-{formatCurrency(summary.outsourceLabCashDisbursed ?? 0)}</span>
+              </div>
+            )}
+            {((summary.generalCashExpenses ?? (((summary.cashExpenses ?? summary.totalExpenses) ?? 0) - (summary.outsourceLabCashDisbursed ?? 0)))) > 0 && (
+              <div className="flex justify-between text-rose-900">
+                <span>(-) Expenses / Cashouts:</span>
+                <span>-{formatCurrency(summary.generalCashExpenses ?? (((summary.cashExpenses ?? summary.totalExpenses) ?? 0) - (summary.outsourceLabCashDisbursed ?? 0)))}</span>
+              </div>
+            )}
+            {!(summary.outsourceLabCashDisbursed && summary.outsourceLabCashDisbursed > 0) && !(summary.generalCashExpenses && summary.generalCashExpenses > 0) && ((summary.cashExpenses ?? summary.totalExpenses) ?? 0) > 0 && (
+              <div className="flex justify-between text-rose-900">
+                <span>(-) Expenses/Cashout:</span>
+                <span>-{formatCurrency(summary.cashExpenses ?? summary.totalExpenses ?? 0)}</span>
               </div>
             )}
             <div className="flex justify-between font-bold border-t border-dotted border-black pt-0.5">
@@ -328,6 +444,18 @@ export const ShiftSummaryReceipt = forwardRef<HTMLDivElement, ShiftSummaryReceip
                     <span>Total Doctor Shares:</span>
                     <span>{formatCurrency(summary.totalDoctorPayments.netDoctorPayment)}</span>
                   </div>
+                  {(summary.doctorCashDisbursed ?? 0) > 0 && (
+                    <div className="flex justify-between text-amber-900">
+                      <span>Total Paid (Cash):</span>
+                      <span>{formatCurrency(summary.doctorCashDisbursed ?? 0)}</span>
+                    </div>
+                  )}
+                  {(summary.doctorBankDisbursed ?? 0) > 0 && (
+                    <div className="flex justify-between text-blue-900">
+                      <span>Total Paid (Bank):</span>
+                      <span>{formatCurrency(summary.doctorBankDisbursed ?? 0)}</span>
+                    </div>
+                  )}
                 </div>
               )}
             </div>
@@ -349,7 +477,98 @@ export const ShiftSummaryReceipt = forwardRef<HTMLDivElement, ShiftSummaryReceip
           )}
         </div>
 
-        {/* 6. Signatures & Verification */}
+        {/* 6. Outsource Lab Reports & Commission Breakdown */}
+        {Boolean(summary.outsourceLabSummary && summary.outsourceLabSummary.totalTests > 0) && (
+          <div className="mb-2 pb-2 border-b border-dashed border-black">
+            <p className="font-bold uppercase tracking-wider mb-1 text-[11px]">Outsource Lab & Commission</p>
+            <div className="space-y-0.5 text-[10px]">
+              <div className="flex justify-between">
+                <span>Total Tests:</span>
+                <span className="font-semibold">{summary.outsourceLabSummary!.totalTests}</span>
+              </div>
+              <div className="flex justify-between">
+                <span>Gross Patient Sales:</span>
+                <span>{formatCurrency(summary.outsourceLabSummary!.grossCollected)}</span>
+              </div>
+              <div className="flex justify-between text-gray-700">
+                <span>Partner Lab Cost:</span>
+                <span>-{formatCurrency(summary.outsourceLabSummary!.partnerCost)}</span>
+              </div>
+              <div className="flex justify-between font-bold border-t border-dotted border-black pt-0.5 text-black">
+                <span>HOSPITAL COMMISSION:</span>
+                <span className="font-black text-[11px]">{formatCurrency(summary.outsourceLabSummary!.hospitalCommission)}</span>
+              </div>
+              {summary.outsourceLabSummary!.cashDisbursed > 0 && (
+                <div className="flex justify-between text-rose-900 font-medium">
+                  <span>Paid from Drawer:</span>
+                  <span>-{formatCurrency(summary.outsourceLabSummary!.cashDisbursed)}</span>
+                </div>
+              )}
+              {summary.outsourceLabSummary!.pendingDisbursement > 0 && (
+                <div className="flex justify-between text-amber-800 font-medium">
+                  <span>Pending Partner Liability:</span>
+                  <span>{formatCurrency(summary.outsourceLabSummary!.pendingDisbursement)}</span>
+                </div>
+              )}
+
+              {/* Center Breakdown */}
+              {summary.outsourceLabSummary!.centers && summary.outsourceLabSummary!.centers.length > 0 && (
+                <div className="mt-1 pt-1 border-t border-dotted border-gray-300 space-y-1">
+                  <p className="font-semibold uppercase text-gray-700 text-[9px]">Center Breakdown:</p>
+                  {summary.outsourceLabSummary!.centers.map((c, i) => (
+                    <div key={i} className="bg-gray-50 border border-gray-200 p-1 rounded">
+                      <div className="flex justify-between font-bold">
+                        <span className="truncate pr-1">{c.centerName}</span>
+                        <span className="shrink-0">{c.testCount} test{c.testCount > 1 ? "s" : ""}</span>
+                      </div>
+                      <div className="flex justify-between text-gray-600">
+                        <span>Gross: {formatCurrency(c.grossCollected)}</span>
+                        <span>Cost: {formatCurrency(c.partnerCost)}</span>
+                      </div>
+                      <div className="flex justify-between font-bold text-black border-t border-dashed border-gray-300 pt-0.5">
+                        <span>Hosp. Comm: {formatCurrency(c.hospitalCommission)}</span>
+                        {c.cashDisbursed > 0 && <span className="text-rose-800">Paid: {formatCurrency(c.cashDisbursed)}</span>}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* 7. Combined Hospital Commissions Summary */}
+        {Boolean(
+          (summary.totalDoctorPayments?.hospitalCommission || 0) > 0 ||
+          (summary.outsourceLabSummary?.hospitalCommission || 0) > 0 ||
+          (summary.hospitalNetEarnings?.totalHospitalCommission || 0) > 0
+        ) && (
+          <div className="mb-2 pb-2 border-b border-black">
+            <p className="font-black uppercase tracking-wider mb-1 text-[11px]">HOSPITAL COMMISSIONS SUMMARY</p>
+            <div className="space-y-0.5 text-[10px]">
+              <div className="flex justify-between">
+                <span>Doctor Consultations:</span>
+                <span>{formatCurrency(summary.totalDoctorPayments?.hospitalCommission || 0)}</span>
+              </div>
+              <div className="flex justify-between">
+                <span>Outsource Lab Tests:</span>
+                <span>{formatCurrency(summary.outsourceLabSummary?.hospitalCommission || 0)}</span>
+              </div>
+              <div className="flex justify-between font-black text-[11px] border-t border-black pt-0.5">
+                <span>TOTAL HOSPITAL COMMISSION:</span>
+                <span>
+                  {formatCurrency(
+                    summary.hospitalNetEarnings?.totalHospitalCommission ??
+                    ((summary.totalDoctorPayments?.hospitalCommission || 0) +
+                      (summary.outsourceLabSummary?.hospitalCommission || 0))
+                  )}
+                </span>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* 8. Signatures & Verification */}
         <div className="pt-2 text-center text-[10px] space-y-4">
           <div className="grid grid-cols-2 gap-4 pt-3">
             <div className="flex flex-col items-center">

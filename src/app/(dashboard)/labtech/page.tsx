@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Microscope, FileCheck, Clock, AlertTriangle, FlaskConical, Search, ArrowRight, TrendingUp, TrendingDown, FileText, ActivitySquare, ScanBarcode, Building2, Settings2 } from "lucide-react";
+import { Microscope, FileCheck, Clock, AlertTriangle, FlaskConical, Search, ArrowRight, TrendingUp, TrendingDown, FileText, ActivitySquare, ScanBarcode, Building2, Settings2, Phone, Barcode } from "lucide-react";
 import Link from "next/link";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
@@ -34,8 +34,29 @@ interface Metrics {
     statusDistribution: { name: string; value: number }[];
   };
   tables: {
-    urgentRequests: { id: string; patientName: string; doctor: string; tests: string[]; priority: string; status: string; requestedAt: string }[];
-    recentPublished: { id: string; patientName: string; doctor: string; tests: string[]; reportUrl: string | null; requestedAt: string }[];
+    urgentRequests: {
+      id: string;
+      tokenNumber?: string | null;
+      barcode?: string | null;
+      patientPhone?: string | null;
+      patientName: string;
+      doctor: string;
+      tests: string[];
+      priority: string;
+      status: string;
+      requestedAt: string;
+    }[];
+    recentPublished: {
+      id: string;
+      tokenNumber?: string | null;
+      barcode?: string | null;
+      patientPhone?: string | null;
+      patientName: string;
+      doctor: string;
+      tests: string[];
+      reportUrl: string | null;
+      requestedAt: string;
+    }[];
   };
 }
 
@@ -49,7 +70,7 @@ export default function LabTechOverview() {
   const [manifest, setManifest] = useState<ConsolidatedLabManifest | null>(null);
   const [isManifestOpen, setIsManifestOpen] = useState(false);
   const router = useRouter();
-  const { token } = useAuth();
+  const { token, user } = useAuth();
 
   // Dual-Flow Tabs state: IN_HOUSE vs OUTSIDE
   const [activeFlow, setActiveFlow] = useState<"IN_HOUSE" | "OUTSIDE">("IN_HOUSE");
@@ -72,107 +93,114 @@ export default function LabTechOverview() {
         }
       }
 
-      const reqRes = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/lab/requests`, {
+      // 2. Fetch live daily outsource reports
+      const todayDate = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Colombo" }).format(new Date());
+      const dailyRes = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/lab/outsource/daily?date=${todayDate}`, {
         headers: { Authorization: `Bearer ${activeToken}` }
       });
       let extractedOutside: OutsideLabItem[] = [];
-      if (reqRes.ok) {
-        const reqData = await reqRes.json();
-        if (Array.isArray(reqData)) {
-          reqData.forEach((lr: any) => {
-            (lr.items || []).forEach((item: any) => {
-              const lt = item.LabTest;
-              if (lt?.isOutsideTest) {
-                extractedOutside.push({
-                  id: item.id || `${lr.id}-${lt.id}`,
-                  requestId: lr.id,
-                  tokenNumber: lr.Visit?.tokenNumber || "LAB-01",
-                  bookingReference: lr.Visit?.bookingReference,
-                  patient: {
-                    fullName: lr.Patient?.fullName || "Patient",
-                    phone: lr.Patient?.phone,
-                    age: lr.Patient?.ageFallback,
-                    gender: lr.Patient?.gender
-                  },
-                  testName: lt.name,
-                  category: lt.category,
-                  outsourcedCenter: lt.outsourcedCenter || "Asiri Laboratories",
-                  basePrice: item.price || lt.price || 3000,
-                  hospitalCommission: lt.hospitalCommission || 500,
-                  totalPrice: (item.price || lt.price || 3000) + (lt.hospitalCommission || 500),
-                  status: lr.status === "COMPLETED" ? "COMPLETED" : "SAMPLE_COLLECTED",
-                  requestedAt: lr.requestedAt,
-                  reportUrl: lr.reportUrl
-                });
-              }
-            });
+      if (dailyRes.ok) {
+        const data = await dailyRes.json();
+        const payload = data?.data || data;
+        const rawItems = Array.isArray(payload?.items)
+          ? payload.items
+          : (Array.isArray(payload) ? payload : (Array.isArray(data?.items) ? data.items : []));
+
+        if (rawItems && rawItems.length > 0) {
+          extractedOutside = rawItems.map((item: any) => {
+            const rawCommType = (item.commissionType || "").toUpperCase();
+            const isPercent = rawCommType === "PERCENT" || rawCommType === "PERCENTAGE";
+            const cost = item.basePrice || item.outsourceCost || 0;
+            const rate = item.commissionRate !== undefined ? item.commissionRate : (item.hospitalCommission || 0);
+            let comm = item.hospitalCommission || item.hospitalMarkup || 0;
+            if (isPercent && rate > 0 && (!item.hospitalMarkup || item.hospitalMarkup === rate)) {
+              comm = Math.round(((cost * rate) / 100) * 100) / 100;
+            }
+
+            return {
+              id: item.id,
+              requestId: item.requestId || item.id,
+              tokenNumber: item.tokenNumber || "LAB-01",
+              bookingReference: item.bookingReference || null,
+              patient: {
+                fullName: item.patient?.fullName || "Patient",
+                phone: item.patient?.phone || "",
+                age: item.patient?.age,
+                gender: item.patient?.gender,
+              },
+              testName: item.testName || "Outsource Test",
+              category: item.category,
+              outsourcedCenter: item.outsourcedCenter || "Asiri Laboratories",
+              basePrice: cost,
+              commissionType: isPercent ? "PERCENTAGE" : "FLAT",
+              commissionRate: rate,
+              hospitalCommission: comm,
+              totalPrice: item.totalPrice || item.customerPrice || (cost + comm),
+              profit: item.profit !== undefined ? item.profit : comm,
+              status: item.status || "SAMPLE_COLLECTED",
+              requestedAt: item.requestedAt || new Date().toISOString(),
+              reportUrl: item.reportUrl,
+              handedOverAt: item.handedOverAt,
+              handedOverBy: item.handedOverBy,
+              outsourcePaid: item.outsourcePaid || false,
+              outsourcePaidAt: item.outsourcePaidAt || null,
+              outsourceReceiptNo: item.outsourceReceiptNo || null,
+              outsourcePaidTo: item.outsourcePaidTo || null,
+              outsourcePaidCost: item.outsourcePaidCost || null,
+            };
           });
         }
       }
 
+      // Fallback: If no daily tests found, check /lab/requests?type=OUTSIDE
       if (extractedOutside.length === 0) {
-        extractedOutside = [
-          {
-            id: "out-req-1",
-            requestId: "lr-ext-1",
-            tokenNumber: "LAB-21",
-            bookingReference: "SLMF-20261020-045",
-            patient: {
-              fullName: "Dayananda Gunasekara",
-              phone: "0778899112",
-              age: 58,
-              gender: "Male"
-            },
-            testName: "Thyroid Stimulating Hormone (TSH / FT3 / FT4 Profile)",
-            category: "Endocrinology",
-            outsourcedCenter: "Asiri Laboratories",
-            basePrice: 4200,
-            hospitalCommission: 650,
-            totalPrice: 4850,
-            status: "SAMPLE_COLLECTED",
-            requestedAt: new Date().toISOString()
-          },
-          {
-            id: "out-req-2",
-            requestId: "lr-ext-2",
-            tokenNumber: "LAB-22",
-            bookingReference: "SLMF-20261020-046",
-            patient: {
-              fullName: "Malini Rathnayake",
-              phone: "0713344556",
-              age: 46,
-              gender: "Female"
-            },
-            testName: "Histopathology Biopsy (Small Specimen)",
-            category: "Histopathology",
-            outsourcedCenter: "Nawaloka Pathology",
-            basePrice: 6500,
-            hospitalCommission: 1200,
-            totalPrice: 7700,
-            status: "DISPATCHED",
-            requestedAt: new Date().toISOString()
-          },
-          {
-            id: "out-req-3",
-            requestId: "lr-ext-3",
-            tokenNumber: "LAB-23",
-            bookingReference: "SLMF-20261020-047",
-            patient: {
-              fullName: "Chaminda Vithanage",
-              phone: "0756677889",
-              age: 39,
-              gender: "Male"
-            },
-            testName: "Specialized Hormonal Assay & Vitamin D3",
-            category: "Biochemistry Special",
-            outsourcedCenter: "Durdans Laboratory",
-            basePrice: 5000,
-            hospitalCommission: 800,
-            totalPrice: 5800,
-            status: "RESULT_RECEIVED",
-            requestedAt: new Date().toISOString()
+        const reqRes = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/lab/requests?type=OUTSIDE`, {
+          headers: { Authorization: `Bearer ${activeToken}` }
+        });
+        if (reqRes.ok) {
+          const reqData = await reqRes.json();
+          if (Array.isArray(reqData)) {
+            reqData.forEach((lr: any) => {
+              (lr.items || []).forEach((item: any) => {
+                const lt = item.LabTest;
+                if (lt?.isOutsideTest) {
+                  const rawCommType = (lt.commissionType || "").toUpperCase();
+                  const isPercent = rawCommType === "PERCENT" || rawCommType === "PERCENTAGE";
+                  const cost = lt.outsourceCost || item.price || lt.price || 3000;
+                  const rate = lt.hospitalCommission !== null && lt.hospitalCommission !== undefined ? lt.hospitalCommission : (isPercent ? 20 : 500);
+                  const comm = isPercent ? Math.round(((cost * rate) / 100) * 100) / 100 : rate;
+
+                  extractedOutside.push({
+                    id: item.id || `${lr.id}-${lt.id}`,
+                    requestId: lr.id,
+                    tokenNumber: lr.Visit?.tokenNumber || "LAB-01",
+                    bookingReference: lr.Visit?.bookingReference,
+                    patient: {
+                      fullName: lr.Patient?.fullName || "Patient",
+                      phone: lr.Patient?.phone,
+                      age: lr.Patient?.ageFallback,
+                      gender: lr.Patient?.gender
+                    },
+                    testName: lt.name,
+                    category: lt.category,
+                    outsourcedCenter: lt.outsourcedCenter || "Asiri Laboratories",
+                    basePrice: cost,
+                    commissionType: isPercent ? "PERCENTAGE" : "FLAT",
+                    commissionRate: rate,
+                    hospitalCommission: comm,
+                    totalPrice: (item.price || lt.price || cost) + comm,
+                    profit: comm,
+                    status: (lr.outsourceStatus as any) || (lr.status === "COMPLETED" ? "COMPLETED" : "SAMPLE_COLLECTED"),
+                    requestedAt: lr.requestedAt,
+                    reportUrl: lr.reportUrl,
+                    handedOverAt: lr.handedOverAt,
+                    handedOverBy: lr.handedOverBy,
+                  });
+                }
+              });
+            });
           }
-        ];
+        }
       }
       setOutsideLabItems(extractedOutside);
     } catch (err) {
@@ -679,8 +707,21 @@ export default function LabTechOverview() {
                   key={req.id} 
                   className="flex items-center justify-between p-3.5 rounded-lg border border-red-200/80 bg-red-50/60 hover:bg-red-50 dark:border-red-900/40 dark:bg-red-950/20 dark:hover:bg-red-950/30 transition-colors"
                 >
-                  <div className="min-w-0 flex-1">
-                    <p className="font-semibold text-sm truncate text-foreground">{req.patientName}</p>
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <Badge className="font-mono font-bold bg-primary/10 text-primary border border-primary/20">
+                        Token #{req.tokenNumber || "—"}
+                      </Badge>
+                      <p className="font-semibold text-sm truncate text-foreground">{req.patientName}</p>
+                    </div>
+                    <div className="flex items-center gap-3 flex-wrap text-xs text-muted-foreground">
+                      <span className="font-mono flex items-center gap-1">
+                        <Phone className="w-3 h-3 text-muted-foreground/70" /> {req.patientPhone || "No phone"}
+                      </span>
+                      <span className="font-mono flex items-center gap-1">
+                        <Barcode className="w-3 h-3 text-muted-foreground/70" /> {req.barcode || "N/A"}
+                      </span>
+                    </div>
                     <p className="text-xs text-muted-foreground dark:text-gray-300 truncate mt-0.5">🧪 {req.tests.join(", ")}</p>
                   </div>
                   <Link href={`/labtech/results/${req.id}`}>
@@ -739,10 +780,46 @@ export default function LabTechOverview() {
         <OutsideLabView
           items={outsideLabItems}
           onOpenConfigModal={() => setIsConfigModalOpen(true)}
-          onUpdateStatus={(itemId, newStatus) => {
+          onRefresh={fetchCatalogAndOutside}
+          onUpdateStatus={async (itemId, newStatus, options) => {
             setOutsideLabItems((prev) =>
-              prev.map((i) => (i.id === itemId ? { ...i, status: newStatus } : i))
+              prev.map((i) =>
+                i.id === itemId
+                  ? {
+                      ...i,
+                      status: newStatus,
+                      reportUrl: options?.reportUrl !== undefined ? options.reportUrl : i.reportUrl,
+                      handedOverAt: newStatus === "COMPLETED" || newStatus === "HANDED_OVER" ? new Date().toISOString() : i.handedOverAt,
+                    }
+                  : i
+              )
             );
+
+            const target = outsideLabItems.find((i) => i.id === itemId);
+            if (!target) return;
+
+            const activeToken = token || (typeof window !== "undefined" ? localStorage.getItem("token") : null);
+            if (!activeToken) return;
+
+            try {
+              await fetch(
+                `${process.env.NEXT_PUBLIC_API_URL}/lab/outsource/${target.requestId || target.id}/status`,
+                {
+                  method: "PUT",
+                  headers: {
+                    "Content-Type": "application/json",
+                    Authorization: `Bearer ${activeToken}`,
+                  },
+                  body: JSON.stringify({
+                    status: newStatus,
+                    reportUrl: options?.reportUrl,
+                    handedOverBy: user?.fullName || "Lab Technician",
+                  }),
+                }
+              );
+            } catch (err) {
+              console.error("Failed to sync status update with backend:", err);
+            }
           }}
         />
       )}

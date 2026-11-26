@@ -1,5 +1,6 @@
 "use client";
 
+import { useState, useEffect } from "react";
 import { usePathname } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
@@ -9,6 +10,11 @@ import { FrontdeskLogoutButton } from "./FrontdeskLogoutButton";
 
 export function FrontdeskHeaderWrapper() {
   const pathname = usePathname();
+  const [todayString, setTodayString] = useState<string>("");
+
+  useEffect(() => {
+    setTodayString(new Date().toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }));
+  }, []);
   
   if (pathname === "/frontdesk/customer-display") {
     return null;
@@ -34,8 +40,8 @@ export function FrontdeskHeaderWrapper() {
             <div className="w-2 h-2 rounded-full bg-primary animate-pulse" />
             <span>Shift Active</span>
           </div>
-          <div className="font-medium text-muted-foreground ml-2">
-            {new Date().toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}
+          <div className="font-medium text-muted-foreground ml-2 min-w-[70px]">
+            {todayString}
           </div>
           <div className="h-4 w-px bg-border mx-1" />
           <FrontdeskToggles />
