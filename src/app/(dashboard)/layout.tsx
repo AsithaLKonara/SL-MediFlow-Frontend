@@ -38,16 +38,12 @@ export default function DashboardLayout({
       return null;
     }
 
-    // Mapping for Extra Services workstation role
-    const extraServicesRoles = ["extra services", "extra_services", "extraservices"];
-    if (
-      extraServicesRoles.includes(userRole) ||
-      (user.permissions?.includes("Extra Services") && !["admin", "superadmin", "doctor"].includes(userRole))
-    ) {
-      if (pathname.startsWith("/superadmin/extra-services") || pathname.startsWith("/extra-services")) {
+    // For dedicated clinical and lab workstation roles
+    if (["doctor", "labtech"].includes(userRole)) {
+      if (pathname.startsWith(`/${userRole}`)) {
         return null;
       }
-      return "/extra-services";
+      return `/${userRole}`;
     }
 
     // Mapping for roles that use the consolidated Front Desk
@@ -59,12 +55,16 @@ export default function DashboardLayout({
       return "/frontdesk";
     }
 
-    // For other base roles like Doctor, LabTech
-    if (["doctor", "labtech"].includes(userRole)) {
-      if (pathname.startsWith(`/${userRole}`)) {
+    // Mapping for Extra Services workstation role
+    const extraServicesRoles = ["extra services", "extra_services", "extraservices"];
+    if (
+      extraServicesRoles.includes(userRole) ||
+      user.permissions?.includes("Extra Services")
+    ) {
+      if (pathname.startsWith("/superadmin/extra-services") || pathname.startsWith("/extra-services")) {
         return null;
       }
-      return `/${userRole}`;
+      return "/extra-services";
     }
 
     // Custom roles (HR, Finance, etc) MUST be routed to superadmin
