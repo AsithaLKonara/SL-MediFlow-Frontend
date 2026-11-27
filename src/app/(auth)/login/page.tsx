@@ -77,16 +77,14 @@ export default function LoginPage() {
       
       if (roleStr === "admin" || roleStr === "superadmin") {
         router.push("/superadmin");
-      } else if (["extra services", "extra_services", "extraservices"].includes(roleStr) || (user.permissions?.includes("Extra Services") && !["admin", "superadmin", "doctor"].includes(roleStr))) {
-        router.push("/extra-services");
-      } else if (roleStr === "nurse") {
-        router.push("/frontdesk");
-      } else if (["receptionist", "pharmacist", "cashier"].includes(roleStr)) {
-        router.push("/frontdesk");
       } else if (roleStr === "doctor") {
         router.push("/doctor");
-      } else if (roleStr === "labtech") {
+      } else if (roleStr === "labtech" || roleStr === "lab_technician") {
         router.push("/labtech");
+      } else if (["receptionist", "pharmacist", "cashier", "nurse"].includes(roleStr)) {
+        router.push("/frontdesk");
+      } else if (["extra services", "extra_services", "extraservices"].includes(roleStr) || user.permissions?.includes("Extra Services")) {
+        router.push("/extra-services");
       } else {
         const sanitizedRole = roleStr.replace(/\s+/g, "-");
         router.push(`/${sanitizedRole}`);
